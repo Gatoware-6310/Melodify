@@ -25,8 +25,14 @@ person uses their workspace's default Java installation.
 2. In Eclipse, choose **File > Import > General > Existing Projects into
    Workspace**. Select the repository root, leave **Copy projects into workspace**
    unchecked, and import **JWeave**.
-3. Open `src/xyz/gatoware/jweave/Start.java` and choose **Run As > Java Application**.
-   The Eclipse console should print `Hello, world!`.
+3. Open `src/xyz/gatoware/jweave/studio/WeaveCanvas.java` and choose **Run As > Java Application**.
+   Click a few cells, then **Play Music**. Columns play from left to right,
+   blank columns are rests, and higher cells make higher notes. The lowest
+   filled cell in each column also plays a bass note two octaves down.
 
 Git ignores the local Eclipse files and compiled output. The templates in
 `eclipse/` are shared so each collaborator can set up the project after cloning.
+
+## Next steps
+
+See the [hackathon roadmap](docs/roadmap.md) for owners, handoffs, and demo checkpoints.
