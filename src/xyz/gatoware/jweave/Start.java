@@ -3,7 +3,7 @@ package xyz.gatoware.jweave;
 public class Start {
 	public static void main(String[] args) {
 
-		JWeave weave = new JWeave(10, 10);
+		Board weave = new Board(10, 10);
 		weave.getBoard();
 		
 		short [][] board = weave.getBoard();

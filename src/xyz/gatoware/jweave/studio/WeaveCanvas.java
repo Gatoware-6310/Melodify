@@ -8,12 +8,12 @@ import java.awt.event.MouseEvent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
-import xyz.gatoware.jweave.JWeave;
+import xyz.gatoware.jweave.Board;
 
 public class WeaveCanvas extends JPanel {
     private static final int CELL = 30;
 
-    private final JWeave weave = new JWeave(10, 10);
+    private final Board weave = new Board(10, 10);
 
     public WeaveCanvas() {
         setPreferredSize(new Dimension(weave.getWidth() * CELL, weave.getHeight() * CELL));

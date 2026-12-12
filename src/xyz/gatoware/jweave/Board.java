@@ -1,11 +1,11 @@
 package xyz.gatoware.jweave;
 
-public class JWeave {
+public class Board {
 	private short[][] board;
 	private int width;
 	private int height;
 	
-	public JWeave(int width, int height) {
+	public Board(int width, int height) {
 		this.board = new short[height][width];
 		
 		this.width = width;
