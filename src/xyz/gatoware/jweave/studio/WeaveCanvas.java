@@ -163,6 +163,7 @@ public class WeaveCanvas extends JPanel implements ActionListener {
 			frame.add(controls, BorderLayout.SOUTH);
 
 			frame.pack();
+			frame.setLocationRelativeTo(null);
 			frame.setVisible(true);
 		});
 	}
