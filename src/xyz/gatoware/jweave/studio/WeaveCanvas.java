@@ -58,7 +58,7 @@ public class WeaveCanvas extends JPanel implements ActionListener {
     }
     
     public void shuffle() {
-        weave = Melodify.melodify(weave, 5000);
+        weave = Melodify.melodify(weave, 50000);
         repaint();
     }
 

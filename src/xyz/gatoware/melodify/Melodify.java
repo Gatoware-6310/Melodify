@@ -5,6 +5,8 @@ import java.util.Random;
 import xyz.gatoware.jweave.Board;
 
 public class Melodify {
+	
+	private final static Random random = new Random();
 
 	public static double score(short[][] board) {
 		int height = board.length;
@@ -107,14 +109,15 @@ public class Melodify {
 			if (melody != -1)
 				previousMelody = melody;
 		}
-
+		
 		// Normalize the score by the number of notes
-		return noteCount == 0 ? 0 : score / noteCount;
+		double decidedScore = noteCount == 0 ? 0 : score / noteCount;
+		
+		return decidedScore += random.nextDouble();
 	}
 	
 	public static Board melodify(Board board, int steps) {
 	    short[][] theBoard = board.getBoard();
-	    Random random = new Random();
 
 	    double bestScore = score(theBoard);
 
