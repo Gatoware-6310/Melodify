@@ -170,7 +170,7 @@ public class WeaveCanvas extends JPanel implements ActionListener {
 	}
 
 	public void score() {
-		Melodify.melodify(weave, 100);
+		Melodify.melodify(weave, 5000);
 	}
 
 	@Override

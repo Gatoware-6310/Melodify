@@ -1,5 +1,7 @@
 package xyz.gatoware.melodify;
 
+import java.util.Random;
+
 import xyz.gatoware.jweave.Board;
 
 public class Melodify {
@@ -110,9 +112,42 @@ public class Melodify {
 		return noteCount == 0 ? 0 : score / noteCount;
 	}
 	
-	public static void melodify(Board board, int steps) {
-		short[][] theBoard = board.getBoard();
-		
-		System.out.println(score(theBoard));
+	public static Board melodify(Board board, int steps) {
+	    short[][] theBoard = board.getBoard();
+	    Random random = new Random();
+
+	    double bestScore = score(theBoard);
+
+	    for (int i = 0; i < steps; i++) {
+	        int x1 = random.nextInt(board.getWidth());
+	        int y1 = random.nextInt(board.getHeight());
+
+	        int x2 = random.nextInt(board.getWidth());
+	        int y2 = random.nextInt(board.getHeight());
+
+	        if (theBoard[y1][x1] == theBoard[y2][x2])
+	            continue;
+
+	        // Swap pixels
+	        short temp = theBoard[y1][x1];
+	        theBoard[y1][x1] = theBoard[y2][x2];
+	        theBoard[y2][x2] = temp;
+
+	        double newScore = score(theBoard);
+
+	        if (newScore >= bestScore) {
+	            // Keep the swap
+	            bestScore = newScore;
+	        } else {
+	            // Undo the swap
+	            theBoard[y2][x2] = theBoard[y1][x1];
+	            theBoard[y1][x1] = temp;
+	        }
+	    }
+
+	    System.out.println(bestScore);
+	    
+	    board.setBoard(theBoard);
+	    return board;
 	}
 }
