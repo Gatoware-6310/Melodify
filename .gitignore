@@ -1,0 +1,7 @@
+# Local Eclipse files and build output
+.project
+.classpath
+.settings/
+.metadata/
+/bin/
+/src/bin/

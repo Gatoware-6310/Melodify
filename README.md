@@ -1,1 +1,32 @@
-# PYWeave
+# JWeave
+
+## Eclipse setup
+
+Use Eclipse IDE with Java Development Tools (JDT) and a JDK supported by your
+Eclipse version. Open an Eclipse workspace outside the repository folder. Each
+person uses their workspace's default Java installation.
+
+1. From the repository root, create the local project files once.
+
+   macOS, Linux, or Git Bash
+
+   ```sh
+   cp -n eclipse/project.xml .project
+   cp -n eclipse/classpath.xml .classpath
+   ```
+
+   Windows PowerShell
+
+   ```powershell
+   if (!(Test-Path .project)) { Copy-Item eclipse/project.xml .project }
+   if (!(Test-Path .classpath)) { Copy-Item eclipse/classpath.xml .classpath }
+   ```
+
+2. In Eclipse, choose **File > Import > General > Existing Projects into
+   Workspace**. Select the repository root, leave **Copy projects into workspace**
+   unchecked, and import **JWeave**.
+3. Open `src/xyz/gatoware/jweave/Start.java` and choose **Run As > Java Application**.
+   The Eclipse console should print `Hello, world!`.
+
+Git ignores the local Eclipse files and compiled output. The templates in
+`eclipse/` are shared so each collaborator can set up the project after cloning.
