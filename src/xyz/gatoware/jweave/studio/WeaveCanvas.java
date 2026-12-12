@@ -47,6 +47,19 @@ public class WeaveCanvas extends JPanel implements ActionListener {
 		addMouseListener(mouse); // presses
 		addMouseMotionListener(mouse); // dragging
 	}
+	
+    public void clearBoard() {
+        for (int y = 0; y < weave.getHeight(); y++) {
+            for (int x = 0; x < weave.getWidth(); x++) {
+                weave.setPixel(x, y, (short) 0);
+            }
+        }
+        repaint();
+    }
+    
+    public void shuffle() {
+
+    }
 
 	private short brush = 1; // what the current drag paints
 
@@ -133,13 +146,20 @@ public class WeaveCanvas extends JPanel implements ActionListener {
 
 			JButton play = new JButton("Play Music");
 			JButton score = new JButton("Score");
+            JButton clear = new JButton("Clear");
+            JButton shuffle = new JButton("Suffle");
 
 			play.addActionListener(event -> canvas.playMusic());
 			score.addActionListener(event -> canvas.score());
+			clear.addActionListener(event -> canvas.clearBoard());
+			shuffle.addActionListener(event -> canvas.shuffle());
+			
 
 			JPanel controls = new JPanel();
 			controls.add(play);
 			controls.add(score);
+			controls.add(clear);
+			controls.add(shuffle);
 
 			frame.add(canvas, BorderLayout.CENTER);
 			frame.add(controls, BorderLayout.SOUTH);
