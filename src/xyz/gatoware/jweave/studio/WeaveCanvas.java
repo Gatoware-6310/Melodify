@@ -25,7 +25,7 @@ import xyz.gatoware.melodify.Melodify;
 public class WeaveCanvas extends JPanel implements ActionListener {
 	private static final int START_CELL = 30; // square size when it opens
 	private static final Color FILLED = new Color(0xE06E22);
-	private final Board weave = new Board(30, 15);
+	private Board weave = new Board(30, 15);
 	private Clip activeMusic;
 	private int playingColumn = -1;
 	private Timer playingTimer;
@@ -58,7 +58,8 @@ public class WeaveCanvas extends JPanel implements ActionListener {
     }
     
     public void shuffle() {
-
+        weave = Melodify.melodify(weave, 5000);
+        repaint();
     }
 
 	private short brush = 1; // what the current drag paints
@@ -145,19 +146,16 @@ public class WeaveCanvas extends JPanel implements ActionListener {
 			WeaveCanvas canvas = new WeaveCanvas();
 
 			JButton play = new JButton("Play Music");
-			JButton score = new JButton("Score");
             JButton clear = new JButton("Clear");
             JButton shuffle = new JButton("Suffle");
 
 			play.addActionListener(event -> canvas.playMusic());
-			score.addActionListener(event -> canvas.score());
 			clear.addActionListener(event -> canvas.clearBoard());
 			shuffle.addActionListener(event -> canvas.shuffle());
 			
 
 			JPanel controls = new JPanel();
 			controls.add(play);
-			controls.add(score);
 			controls.add(clear);
 			controls.add(shuffle);
 
@@ -169,10 +167,8 @@ public class WeaveCanvas extends JPanel implements ActionListener {
 		});
 	}
 
-	public void score() {
-		Melodify.melodify(weave, 5000);
-	}
-
+	
+	
 	@Override
 	public void actionPerformed(ActionEvent e) { // runs on every timer tick
 		long position = activeMusic.getLongFramePosition();
