@@ -20,134 +20,150 @@ import javax.swing.Timer;
 
 import xyz.gatoware.jweave.Board;
 import xyz.gatoware.jweave.MusicGenerator;
+import xyz.gatoware.melodify.Melodify;
 
-public class WeaveCanvas extends JPanel implements ActionListener{
-    private static final int START_CELL = 30; // square size when it opens
-    private static final Color FILLED = new Color(0xE06E22);
-    private final Board weave = new Board(30, 15);
-    private Clip activeMusic;
-    private int playingColumn = -1;
-    private Timer playingTimer;
-    
-    public WeaveCanvas() {
-        setPreferredSize(new Dimension(weave.getWidth() * START_CELL, weave.getHeight() * START_CELL));
+public class WeaveCanvas extends JPanel implements ActionListener {
+	private static final int START_CELL = 30; // square size when it opens
+	private static final Color FILLED = new Color(0xE06E22);
+	private final Board weave = new Board(30, 15);
+	private Clip activeMusic;
+	private int playingColumn = -1;
+	private Timer playingTimer;
 
-        MouseAdapter mouse = new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent e) {
-                paintAt(e, true);
-            }
+	public WeaveCanvas() {
+		setPreferredSize(new Dimension(weave.getWidth() * START_CELL, weave.getHeight() * START_CELL));
 
-            @Override
-            public void mouseDragged(MouseEvent e) {
-                paintAt(e, false);
-            }
-        };
-        addMouseListener(mouse);       // presses
-        addMouseMotionListener(mouse); // dragging
-    }
+		MouseAdapter mouse = new MouseAdapter() {
+			@Override
+			public void mousePressed(MouseEvent e) {
+				paintAt(e, true);
+			}
 
-    private short brush = 1; // what the current drag paints
+			@Override
+			public void mouseDragged(MouseEvent e) {
+				paintAt(e, false);
+			}
+		};
+		addMouseListener(mouse); // presses
+		addMouseMotionListener(mouse); // dragging
+	}
 
-    private void paintAt(MouseEvent e, boolean firstClick) {
-        int size = cellSize();
-        int px = e.getX() - offsetX();
-        int py = e.getY() - offsetY();
+	private short brush = 1; // what the current drag paints
 
-        // ignore the empty border
-        if (px < 0 || py < 0 || px >= size * weave.getWidth() || py >= size * weave.getHeight()) {
-            if (firstClick) brush = 1;
-            return;
-        }
+	private void paintAt(MouseEvent e, boolean firstClick) {
+		int size = cellSize();
+		int px = e.getX() - offsetX();
+		int py = e.getY() - offsetY();
 
-        int x = px / size;
-        int y = py / size;
+		// ignore the empty border
+		if (px < 0 || py < 0 || px >= size * weave.getWidth() || py >= size * weave.getHeight()) {
+			if (firstClick)
+				brush = 1;
+			return;
+		}
 
-        if (firstClick) {
-            brush = (short) (weave.getBoard()[y][x] == 1 ? 0 : 1);
-        }
-        weave.setPixel(x, y, brush);
-        repaint();
-    }
+		int x = px / size;
+		int y = py / size;
 
-    // biggest square that fits both across and down
-    private int cellSize() {
-        return Math.max(1, Math.min(getWidth() / weave.getWidth(), getHeight() / weave.getHeight()));
-    }
+		if (firstClick) {
+			brush = (short) (weave.getBoard()[y][x] == 1 ? 0 : 1);
+		}
+		weave.setPixel(x, y, brush);
+		repaint();
+	}
 
-    // empty space to the left and above, to centre the board
-    private int offsetX() {
-        return (getWidth() - cellSize() * weave.getWidth()) / 2;
-    }
+	// biggest square that fits both across and down
+	private int cellSize() {
+		return Math.max(1, Math.min(getWidth() / weave.getWidth(), getHeight() / weave.getHeight()));
+	}
 
-    private int offsetY() {
-        return (getHeight() - cellSize() * weave.getHeight()) / 2;
-    }
+	// empty space to the left and above, to centre the board
+	private int offsetX() {
+		return (getWidth() - cellSize() * weave.getWidth()) / 2;
+	}
 
-    @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        short[][] board = weave.getBoard();
-        int size = cellSize();
+	private int offsetY() {
+		return (getHeight() - cellSize() * weave.getHeight()) / 2;
+	}
 
-        for (int h = 0; h < weave.getHeight(); h++) {
-            for (int w = 0; w < weave.getWidth(); w++) {
-            	if (w == playingColumn) {
-            	    g.setColor(board[h][w] == 1 ? Color.RED : Color.YELLOW);
-            	} else {
-            	    g.setColor(board[h][w] == 1 ? FILLED : Color.WHITE);
-            	}                
-            	g.fillRect(offsetX() + w * size, offsetY() + h * size, size - 1, size - 1);
-            }
-        }
-    }
+	@Override
+	protected void paintComponent(Graphics g) {
+		super.paintComponent(g);
+		short[][] board = weave.getBoard();
+		int size = cellSize();
 
-    private void playMusic() {
-        if (playingTimer != null) {
-            playingTimer.stop();
-        }
-        playingColumn = -1;
-        repaint();
+		for (int h = 0; h < weave.getHeight(); h++) {
+			for (int w = 0; w < weave.getWidth(); w++) {
+				if (w == playingColumn) {
+					g.setColor(board[h][w] == 1 ? Color.ORANGE : Color.LIGHT_GRAY);
+				} else {
+					g.setColor(board[h][w] == 1 ? FILLED : Color.WHITE);
+				}
+				g.fillRect(offsetX() + w * size, offsetY() + h * size, size - 1, size - 1);
+			}
+		}
+	}
 
-        if (activeMusic != null) {
-            activeMusic.close();
-        }
-        try {
-            activeMusic = MusicGenerator.play(weave);
-            playingTimer = new Timer(30, this); // "this" = call actionPerformed
-            playingTimer.start();
-        } catch (LineUnavailableException | IllegalArgumentException failure) {
-            failure.printStackTrace();
-            JOptionPane.showMessageDialog(this, "Couldn't play the music.",
-                    "JWeave audio", JOptionPane.ERROR_MESSAGE);
-        }
-    }
+	private void playMusic() {
+		if (playingTimer != null) {
+			playingTimer.stop();
+		}
+		playingColumn = -1;
+		repaint();
 
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            JFrame frame = new JFrame("JWeave");
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            WeaveCanvas canvas = new WeaveCanvas();
-            JButton play = new JButton("Play Music");
-            play.addActionListener(event -> canvas.playMusic());
-            frame.add(canvas, BorderLayout.CENTER);
-            frame.add(play, BorderLayout.SOUTH);
-            frame.pack();
-            frame.setVisible(true);
-        });
-    }
+		if (activeMusic != null) {
+			activeMusic.close();
+		}
+		try {
+			activeMusic = MusicGenerator.play(weave);
+			playingTimer = new Timer(30, this); // "this" = call actionPerformed
+			playingTimer.start();
+		} catch (LineUnavailableException | IllegalArgumentException failure) {
+			failure.printStackTrace();
+			JOptionPane.showMessageDialog(this, "Couldn't play the music.", "JWeave audio", JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	public static void main(String[] args) {
+		SwingUtilities.invokeLater(() -> {
+			JFrame frame = new JFrame("JWeave");
+			frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+			WeaveCanvas canvas = new WeaveCanvas();
+
+			JButton play = new JButton("Play Music");
+			JButton score = new JButton("Score");
+
+			play.addActionListener(event -> canvas.playMusic());
+			score.addActionListener(event -> canvas.score());
+
+			JPanel controls = new JPanel();
+			controls.add(play);
+			controls.add(score);
+
+			frame.add(canvas, BorderLayout.CENTER);
+			frame.add(controls, BorderLayout.SOUTH);
+
+			frame.pack();
+			frame.setVisible(true);
+		});
+	}
+
+	public void score() {
+		Melodify.melodify(weave, 100);
+	}
 
 	@Override
 	public void actionPerformed(ActionEvent e) { // runs on every timer tick
-        long position = activeMusic.getLongFramePosition();
-        long length = activeMusic.getFrameLength();
+		long position = activeMusic.getLongFramePosition();
+		long length = activeMusic.getFrameLength();
 
-        if (position >= length) {
-            playingColumn = -1;
-            playingTimer.stop();
-        } else {
-            playingColumn = (int) (position * weave.getWidth() / length);
-        }
-        repaint();
-    }
+		if (position >= length) {
+			playingColumn = -1;
+			playingTimer.stop();
+		} else {
+			playingColumn = (int) (position * weave.getWidth() / length);
+		}
+		repaint();
+	}
 }
