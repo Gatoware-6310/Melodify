@@ -11,37 +11,58 @@ import javax.swing.SwingUtilities;
 import xyz.gatoware.jweave.Board;
 
 public class WeaveCanvas extends JPanel {
-    private static final int CELL = 30;
+    private static final int START_CELL = 30; // square size when it opens
 
     private final Board weave = new Board(10, 10);
 
     public WeaveCanvas() {
-        setPreferredSize(new Dimension(weave.getWidth() * CELL, weave.getHeight() * CELL));
+        setPreferredSize(new Dimension(weave.getWidth() * START_CELL, weave.getHeight() * START_CELL));
 
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-                int x = e.getX() / CELL; // which column
-                int y = e.getY() / CELL; // which row
+                int size = cellSize();
+                int px = e.getX() - offsetX();
+                int py = e.getY() - offsetY();
 
-                if (x < weave.getWidth() && y < weave.getHeight()) {
-                    short color = (short) (weave.getBoard()[y][x] == 1 ? 0 : 1);
-                    weave.setPixel(x, y, color); // change the board
-                    repaint();                   // redraw the window
+                // ignore clicks in the empty border
+                if (px < 0 || py < 0 || px >= size * weave.getWidth() || py >= size * weave.getHeight()) {
+                    return;
                 }
+
+                int x = px / size;
+                int y = py / size;
+                short color = (short) (weave.getBoard()[y][x] == 1 ? 0 : 1);
+                weave.setPixel(x, y, color);
+                repaint();
             }
         });
+    }
+
+    // biggest square that fits both across and down
+    private int cellSize() {
+        return Math.max(1, Math.min(getWidth() / weave.getWidth(), getHeight() / weave.getHeight()));
+    }
+
+    // empty space to the left and above, to centre the board
+    private int offsetX() {
+        return (getWidth() - cellSize() * weave.getWidth()) / 2;
+    }
+
+    private int offsetY() {
+        return (getHeight() - cellSize() * weave.getHeight()) / 2;
     }
 
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         short[][] board = weave.getBoard();
+        int size = cellSize();
 
         for (int h = 0; h < weave.getHeight(); h++) {
             for (int w = 0; w < weave.getWidth(); w++) {
-                g.setColor(board[h][w] == 1 ? Color.BLACK : Color.LIGHT_GRAY);
-                g.fillRect(w * CELL, h * CELL, CELL - 1, CELL - 1);
+                g.setColor(board[h][w] == 1 ? Color.decode("#E06E22") : Color.);
+                g.fillRect(offsetX() + w * size, offsetY() + h * size, size - 1, size - 1);
             }
         }
     }
@@ -51,7 +72,6 @@ public class WeaveCanvas extends JPanel {
             JFrame frame = new JFrame("JWeave");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.add(new WeaveCanvas());
-            frame.setResizable(false);
             frame.pack();
             frame.setVisible(true);
         });
