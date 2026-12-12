@@ -23,5 +23,9 @@ public class JWeave {
 	public int getHeight() {
 		return height;
 	}
+	
+	public void setPixel(int x, int y, short color) {
+		this.board[y][x] = color;
+	}
 
 }
