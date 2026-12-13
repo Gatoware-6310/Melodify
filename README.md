@@ -35,7 +35,9 @@ person uses their workspace's default Java installation.
    Choose a quick color or use **Tile color** for
    a custom color. Click an empty tile to add a note, a differently colored tile
    to recolor it, or a tile in the selected color to erase it. Saved PNGs retain
-   tile colors and use transparency for empty cells.
+   tile colors and use transparency for empty cells. Opening an image that does
+   not match the grid dimensions fits it into the center of the grid at up to 62.5% of its width and height, leaving
+   room for Melodify; saved grids reopen exactly when their dimensions match.
 
 Git ignores the local Eclipse files and compiled output. The templates in
 `eclipse/` are shared so each collaborator can set up the project after cloning.

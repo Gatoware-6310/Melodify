@@ -45,24 +45,47 @@ public class BitmapToBoard {
 		writePng(image, file);
 	}
 
-	/** Import transparent images as colored tiles; retain monochrome image import behavior. */
+	/** Restore same-size saved grids, or fit other images into the center of the grid. */
 	public static Board importImage(File file, int width, int height, Function<Color, Short> colorId) throws IOException {
 		BufferedImage image = readImage(file);
-		if (!image.getColorModel().hasAlpha()) {
+		boolean sameSize = image.getWidth() == width && image.getHeight() == height;
+		if (sameSize && !image.getColorModel().hasAlpha() && isBlackAndWhite(image)) {
 			return toBoard(image, width, height);
 		}
+
+		// Saved colored grids have an alpha channel and one pixel per tile.
+		// Restore those exactly; fit other images into five eighths of the available width and height.
+		int fittedWidth = width;
+		int fittedHeight = height;
+		if (!sameSize || !image.getColorModel().hasAlpha()) {
+			double scale = Math.min((width * 0.625) / image.getWidth(), (height * 0.625) / image.getHeight());
+			fittedWidth = Math.max(1, (int) Math.floor(image.getWidth() * scale));
+			fittedHeight = Math.max(1, (int) Math.floor(image.getHeight() * scale));
+		}
+		int left = (width - fittedWidth) / 2;
+		int top = (height - fittedHeight) / 2;
 		Board board = new Board(width, height);
-		for (int y = 0; y < height; y++) {
-			int sourceY = sourceCoordinate(y, height, image.getHeight());
-			for (int x = 0; x < width; x++) {
-				int sourceX = sourceCoordinate(x, width, image.getWidth());
+		for (int y = 0; y < fittedHeight; y++) {
+			int sourceY = sourceCoordinate(y, fittedHeight, image.getHeight());
+			for (int x = 0; x < fittedWidth; x++) {
+				int sourceX = sourceCoordinate(x, fittedWidth, image.getWidth());
 				int argb = image.getRGB(sourceX, sourceY);
 				if ((argb >>> 24) > 127) {
-					board.setPixel(x, y, colorId.apply(new Color(argb)));
+					board.setPixel(left + x, top + y, colorId.apply(new Color(argb)));
 				}
 			}
 		}
 		return board;
+	}
+
+	private static boolean isBlackAndWhite(BufferedImage image) {
+		for (int y = 0; y < image.getHeight(); y++) {
+			for (int x = 0; x < image.getWidth(); x++) {
+				int rgb = image.getRGB(x, y) & 0xFFFFFF;
+				if (rgb != 0 && rgb != 0xFFFFFF) return false;
+			}
+		}
+		return true;
 	}
 
 	private static void writePng(BufferedImage image, File file) throws IOException {
