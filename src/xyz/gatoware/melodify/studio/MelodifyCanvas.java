@@ -26,7 +26,7 @@ public final class MelodifyCanvas extends JPanel {
 	private static final long serialVersionUID = 1L;
 	private static final Color PAPER = new Color(0x2B3A67);
 	private static final Color INK = new Color(0x111111);
-	private static final Color NOTE = new Color(0xD8B4FE);
+	private Color noteColor = new Color(0xD8B4FE);
 	private static final Color MADDER = new Color(0xFF7A1A);
 	private static final Color LINE = new Color(0x111111);
 	private static final Color BEAT = new Color(0x3B4252);
@@ -50,6 +50,7 @@ public final class MelodifyCanvas extends JPanel {
 	private final JButton melodify = button("Melodify", KeyEvent.VK_M);
 	private final JButton open = button("Open image", KeyEvent.VK_O);
 	private final JButton save = button("Save image", KeyEvent.VK_S);
+	private final JButton colorPicker = button("Tile color", KeyEvent.VK_L);
 	private final JLabel status = new JLabel();
 	private final Timer playingTimer = new Timer(30, event -> updatePlayhead());
 
@@ -119,6 +120,7 @@ public final class MelodifyCanvas extends JPanel {
 		tempo.addActionListener(event -> restartIfPlaying());
 		instruments.addActionListener(event -> restartIfPlaying());
 		undo.addActionListener(event -> undo());
+		colorPicker.addActionListener(event -> pickColor());
 		loop.addActionListener(event -> restartIfPlaying());
 		int shortcut = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 		getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcut), "undo");
@@ -502,6 +504,14 @@ public final class MelodifyCanvas extends JPanel {
 		}
 	}
 
+	private void pickColor() {
+		Color chosen = JColorChooser.showDialog(this, "Tile color", noteColor);
+		if (chosen != null) { // null means the dialog was cancelled
+			noteColor = chosen;
+			repaint();
+		}
+	}
+
 	private int cellSize() {
 		return Math.max(1, Math.min((getWidth() - 4) / board.getWidth(), (getHeight() - 4) / board.getHeight()));
 	}
@@ -530,7 +540,7 @@ public final class MelodifyCanvas extends JPanel {
 			Color empty = playing ? PLAYHEAD : column / 4 % 2 == 0 ? new Color(0x2F3545) : BEAT;
 			for (int row = 0; row < board.getHeight(); row++) {
 				boolean filled = cells[row][column] != 0;
-				g.setColor(filled ? (playing ? MADDER : NOTE) : empty);
+				g.setColor(filled ? (playing ? MADDER : noteColor) : empty);
 				g.fillRect(left + column * size, top + row * size, size - gap, size - gap);
 			}
 		}
@@ -700,7 +710,7 @@ public final class MelodifyCanvas extends JPanel {
 		JPanel tools = new GamePanel(new WrapLayout());
 		for (Component group : new Component[] { row(label("Instrument", instruments), instruments),
 				row(label("Tempo", tempo), tempo), row(label("Grid", gridSizes), gridSizes),
-				row(label("Brush", brushSizes), brushSizes), melodify, animation, clear, open, save }) {
+				row(label("Brush", brushSizes), brushSizes), melodify, animation, clear, colorPicker, open, save }) {
 			tools.add(group);
 		}
 
