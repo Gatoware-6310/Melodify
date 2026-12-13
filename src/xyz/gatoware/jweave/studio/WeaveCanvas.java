@@ -42,6 +42,7 @@ public final class WeaveCanvas extends JPanel {
 	private final JButton stop = button("Stop", KeyEvent.VK_T);
 	private final JButton clear = button("Clear", KeyEvent.VK_C);
 	private final JButton melodify = button("Melodify", KeyEvent.VK_M);
+	private final JCheckBox animation = new JCheckBox("Animation", true);
 	private final JButton open = button("Open image", KeyEvent.VK_O);
 	private final JButton save = button("Save image", KeyEvent.VK_S);
 	private final JLabel status = new JLabel();
@@ -271,6 +272,7 @@ public final class WeaveCanvas extends JPanel {
 
 	private void melodify() {
 		stop();
+		boolean animate = animation.isSelected();
 		melodifying = true;
 		updateControls();
 		Board copy = new Board(weave.getWidth(), weave.getHeight());
@@ -280,7 +282,7 @@ public final class WeaveCanvas extends JPanel {
 		new SwingWorker<Board, short[][]>() {
 			@Override
 			protected Board doInBackground() {
-				return Melodify.melodify(copy, 200_000, frame -> {
+				return Melodify.melodify(copy, 200_000, !animate ? null : frame -> {
 					publish(frame);
 					try {
 						Thread.sleep(2);
@@ -481,6 +483,7 @@ public final class WeaveCanvas extends JPanel {
 		stop.setEnabled(activeMusic != null);
 		clear.setEnabled(idle && hasNotes);
 		melodify.setEnabled(idle && hasNotes);
+		animation.setEnabled(idle);
 		save.setEnabled(idle);
 		open.setEnabled(idle);
 		gridSizes.setEnabled(idle);
@@ -565,10 +568,14 @@ public final class WeaveCanvas extends JPanel {
 		field.setFont(tempo.getFont());
 		field.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
 		
+		animation.setOpaque(false);
+		animation.setForeground(Color.WHITE);
+		animation.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+
 		JPanel tools = new GamePanel(new BorderLayout());
 		tools.add(row(label("Instrument", instruments), instruments, label("Tempo", tempo), tempo,
 				label("Grid", gridSizes), gridSizes), BorderLayout.WEST);
-		tools.add(row(melodify, clear, open, save), BorderLayout.EAST);
+		tools.add(row(melodify, animation, clear, open, save), BorderLayout.EAST);
 
 		JPanel top = new JPanel(new BorderLayout(0, 10));
 		top.setOpaque(false);
