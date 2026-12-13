@@ -429,8 +429,17 @@ public final class WeaveCanvas extends JPanel {
 
 	private void playMusic() {
 		stop();
+		int bpm;
 		try {
-			int bpm = Integer.parseInt((String) tempo.getSelectedItem());
+			bpm = Integer.parseInt(tempo.getEditor().getItem().toString().trim());
+		} catch (NumberFormatException failure) {
+			bpm = 0;
+		}
+		if (bpm < 20 || bpm > 800) {
+			status.setText("Type a tempo from 20 to 800.");
+			return;
+		}
+		try {
 			activeMusic = MusicGenerator.play(weave, (Instrument) instruments.getSelectedItem(), bpm);
 			playingColumn = 0;
 			playingTimer.start();
@@ -500,6 +509,34 @@ public final class WeaveCanvas extends JPanel {
 		label.setLabelFor(control);
 		return label;
 	}
+	
+	private static <T> void styleDropdown(JComboBox<T> box) {
+		Color blue = new Color(0x1E90FF);
+		box.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {
+			@Override
+			protected JButton createArrowButton() {
+				JButton arrow = new javax.swing.plaf.basic.BasicArrowButton(
+						SwingConstants.SOUTH, blue, blue, Color.WHITE, blue);
+				arrow.setBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, Color.BLACK));
+				return arrow;
+			}
+		});
+		box.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+		box.setBackground(Color.WHITE);
+		box.setForeground(INK);
+		box.setBorder(BorderFactory.createLineBorder(Color.BLACK, 3));
+		box.setRenderer(new DefaultListCellRenderer() {
+			@Override
+			public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+					boolean selected, boolean focused) {
+				super.getListCellRendererComponent(list, value, index, selected, focused);
+				setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+				setBackground(selected ? blue : Color.WHITE);
+				setForeground(selected ? Color.WHITE : INK);
+				return this;
+			}
+		});
+	}
 
 	private JPanel createStudio() {
 		JComponent title = new JComponent() {
@@ -519,9 +556,15 @@ public final class WeaveCanvas extends JPanel {
 		header.add(title, BorderLayout.WEST);
 		header.add(row(play, stop), BorderLayout.EAST);
 
-		for (JComboBox<?> box : new JComboBox<?>[] { instruments, gridSizes, tempo }) {
-			box.setBackground(Color.WHITE);
-		}
+		styleDropdown(instruments);
+		styleDropdown(gridSizes);
+		styleDropdown(tempo);
+		tempo.setEditable(true);
+		JTextField field = (JTextField) tempo.getEditor().getEditorComponent();
+		field.setColumns(4);
+		field.setFont(tempo.getFont());
+		field.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+		
 		JPanel tools = new GamePanel(new BorderLayout());
 		tools.add(row(label("Instrument", instruments), instruments, label("Tempo", tempo), tempo,
 				label("Grid", gridSizes), gridSizes), BorderLayout.WEST);
