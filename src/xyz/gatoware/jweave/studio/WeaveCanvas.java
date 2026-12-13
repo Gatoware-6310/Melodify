@@ -35,6 +35,7 @@ public final class WeaveCanvas extends JPanel {
 	private final JComboBox<Instrument> instruments = new JComboBox<>(Instrument.values());
 	private final JComboBox<String> gridSizes = new JComboBox<>(
 			new String[] { "30 × 15", "60 × 30", "120 × 60", "240 × 120" });
+	private final JComboBox<Integer> brushSizes = new JComboBox<>(new Integer[] { 1, 2, 3, 5 });
 	private final JComboBox<String> tempo = new JComboBox<>(
 			new String[] { "60", "80", "100", "120", "140", "160", "180", "200" });
 
@@ -115,11 +116,11 @@ public final class WeaveCanvas extends JPanel {
 
 	private static JButton button(String text, int mnemonic) {
 		int color = switch (text) {
-			case "Play" -> 0x2EB84B;
-			case "Stop" -> 0xE5383B;
-			case "Clear" -> 0xF77F00;
-			case "Melodify" -> 0x9B4DE0;
-			default -> 0x1E90FF;
+		case "Play" -> 0x2EB84B;
+		case "Stop" -> 0xE5383B;
+		case "Clear" -> 0xF77F00;
+		case "Melodify" -> 0x9B4DE0;
+		default -> 0x1E90FF;
 		};
 		JButton button = new GameButton(text, new Color(color));
 		button.setMnemonic(mnemonic);
@@ -242,7 +243,18 @@ public final class WeaveCanvas extends JPanel {
 			requestFocusInWindow();
 			brush = toggleValue(cursorColumn, cursorRow);
 		}
-		setNote(cursorColumn, cursorRow, brush);
+		int width = (Integer) brushSizes.getSelectedItem();
+		int startColumn = cursorColumn - (width - 1) / 2;
+		int startRow = cursorRow - (width - 1) / 2;
+
+		for (int row = startRow; row < startRow + width; row++) {
+			for (int column = startColumn; column < startColumn + width; column++) {
+				// skip the parts of the brush that hang off the board
+				if (row >= 0 && row < weave.getHeight() && column >= 0 && column < weave.getWidth()) {
+					setNote(column, row, brush);
+				}
+			}
+		}
 	}
 
 	private short toggleValue(int column, int row) {
@@ -512,14 +524,14 @@ public final class WeaveCanvas extends JPanel {
 		label.setLabelFor(control);
 		return label;
 	}
-	
+
 	private static <T> void styleDropdown(JComboBox<T> box) {
 		Color blue = new Color(0x1E90FF);
 		box.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {
 			@Override
 			protected JButton createArrowButton() {
-				JButton arrow = new javax.swing.plaf.basic.BasicArrowButton(
-						SwingConstants.SOUTH, blue, blue, Color.WHITE, blue);
+				JButton arrow = new javax.swing.plaf.basic.BasicArrowButton(SwingConstants.SOUTH, blue, blue,
+						Color.WHITE, blue);
 				arrow.setBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, Color.BLACK));
 				return arrow;
 			}
@@ -530,8 +542,8 @@ public final class WeaveCanvas extends JPanel {
 		box.setBorder(BorderFactory.createLineBorder(Color.BLACK, 3));
 		box.setRenderer(new DefaultListCellRenderer() {
 			@Override
-			public Component getListCellRendererComponent(JList<?> list, Object value, int index,
-					boolean selected, boolean focused) {
+			public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected,
+					boolean focused) {
 				super.getListCellRendererComponent(list, value, index, selected, focused);
 				setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
 				setBackground(selected ? blue : Color.WHITE);
@@ -562,19 +574,20 @@ public final class WeaveCanvas extends JPanel {
 		styleDropdown(instruments);
 		styleDropdown(gridSizes);
 		styleDropdown(tempo);
+		styleDropdown(brushSizes);
 		tempo.setEditable(true);
 		JTextField field = (JTextField) tempo.getEditor().getEditorComponent();
 		field.setColumns(4);
 		field.setFont(tempo.getFont());
 		field.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
-		
+
 		animation.setOpaque(false);
 		animation.setForeground(Color.WHITE);
 		animation.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
 
 		JPanel tools = new GamePanel(new BorderLayout());
 		tools.add(row(label("Instrument", instruments), instruments, label("Tempo", tempo), tempo,
-				label("Grid", gridSizes), gridSizes), BorderLayout.WEST);
+				label("Grid", gridSizes), gridSizes, label("Brush", brushSizes), brushSizes), BorderLayout.WEST);
 		tools.add(row(melodify, animation, clear, open, save), BorderLayout.EAST);
 
 		JPanel top = new JPanel(new BorderLayout(0, 10));
