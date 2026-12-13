@@ -738,13 +738,6 @@ public final class MelodifyCanvas extends JPanel {
 		animation.setEnabled(idle);
 		undo.setEnabled(idle && !history.isEmpty());
 		gridSizes.setEnabled(idle);
-		if (melodifying) {
-			status.setText("Rearranging notes…");
-		} else if (!hasNotes) {
-			status.setText("Click or drag to add notes.");
-		} else {
-			status.setText(noteCount + (noteCount == 1 ? " note" : " notes"));
-		}
 	}
 
 	private static JPanel row(Component... items) {
