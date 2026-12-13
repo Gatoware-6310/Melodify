@@ -13,6 +13,7 @@ import javax.sound.sampled.Clip;
 import javax.sound.sampled.LineUnavailableException;
 import javax.swing.*;
 import javax.swing.Timer;
+import javax.swing.border.Border;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import xyz.gatoware.jweave.Board;
@@ -35,15 +36,18 @@ public final class WeaveCanvas extends JPanel {
 	private final JComboBox<Instrument> instruments = new JComboBox<>(Instrument.values());
 	private final JComboBox<String> gridSizes = new JComboBox<>(
 			new String[] { "30 × 15", "60 × 30", "120 × 60", "240 × 120" });
-	private final JComboBox<Integer> brushSizes = new JComboBox<>(new Integer[] { 1, 2, 3, 5 });
 	private final JComboBox<String> tempo = new JComboBox<>(
 			new String[] { "60", "80", "100", "120", "140", "160", "180", "200" });
 
+	private final JComboBox<Integer> brushSizes = new JComboBox<>(new Integer[] { 1, 2, 3, 5 });
+	private final JCheckBox animation = new JCheckBox("Animation", true);
+	private final JCheckBox loop = new JCheckBox("Loop");
+	private final java.util.Deque<short[][]> history = new java.util.ArrayDeque<>();
+	private final JButton undo = button("Undo", KeyEvent.VK_U);
 	private final JButton play = button("Play", KeyEvent.VK_P);
 	private final JButton stop = button("Stop", KeyEvent.VK_T);
 	private final JButton clear = button("Clear", KeyEvent.VK_C);
 	private final JButton melodify = button("Melodify", KeyEvent.VK_M);
-	private final JCheckBox animation = new JCheckBox("Animation", true);
 	private final JButton open = button("Open image", KeyEvent.VK_O);
 	private final JButton save = button("Save image", KeyEvent.VK_S);
 	private final JLabel status = new JLabel();
@@ -80,7 +84,10 @@ public final class WeaveCanvas extends JPanel {
 		bind(KeyEvent.VK_RIGHT, () -> moveCursor(1, 0));
 		bind(KeyEvent.VK_UP, () -> moveCursor(0, -1));
 		bind(KeyEvent.VK_DOWN, () -> moveCursor(0, 1));
-		bind(KeyEvent.VK_SPACE, () -> setNote(cursorColumn, cursorRow, toggleValue(cursorColumn, cursorRow)));
+		bind(KeyEvent.VK_SPACE, () -> {
+			pushUndo();
+			setNote(cursorColumn, cursorRow, toggleValue(cursorColumn, cursorRow));
+		});
 
 		MouseAdapter mouse = new MouseAdapter() {
 			@Override
@@ -111,16 +118,26 @@ public final class WeaveCanvas extends JPanel {
 		tempo.setSelectedItem("120");
 		tempo.addActionListener(event -> restartIfPlaying());
 		instruments.addActionListener(event -> restartIfPlaying());
+		undo.addActionListener(event -> undo());
+		loop.addActionListener(event -> restartIfPlaying());
+		int shortcut = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+		getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcut), "undo");
+		getActionMap().put("undo", new AbstractAction() {
+			@Override
+			public void actionPerformed(ActionEvent event) {
+				undo();
+			}
+		});
 		updateControls();
 	}
 
 	private static JButton button(String text, int mnemonic) {
 		int color = switch (text) {
-		case "Play" -> 0x2EB84B;
-		case "Stop" -> 0xE5383B;
-		case "Clear" -> 0xF77F00;
-		case "Melodify" -> 0x9B4DE0;
-		default -> 0x1E90FF;
+			case "Play" -> 0x2EB84B;
+			case "Stop" -> 0xE5383B;
+			case "Clear" -> 0xF77F00;
+			case "Melodify" -> 0x9B4DE0;
+			default -> 0x1E90FF;
 		};
 		JButton button = new GameButton(text, new Color(color));
 		button.setMnemonic(mnemonic);
@@ -241,15 +258,14 @@ public final class WeaveCanvas extends JPanel {
 		cursorRow = y / size;
 		if (pressed) {
 			requestFocusInWindow();
+			pushUndo();
 			brush = toggleValue(cursorColumn, cursorRow);
 		}
 		int width = (Integer) brushSizes.getSelectedItem();
 		int startColumn = cursorColumn - (width - 1) / 2;
 		int startRow = cursorRow - (width - 1) / 2;
-
 		for (int row = startRow; row < startRow + width; row++) {
 			for (int column = startColumn; column < startColumn + width; column++) {
-				// skip the parts of the brush that hang off the board
 				if (row >= 0 && row < weave.getHeight() && column >= 0 && column < weave.getWidth()) {
 					setNote(column, row, brush);
 				}
@@ -274,8 +290,44 @@ public final class WeaveCanvas extends JPanel {
 		repaint();
 	}
 
+	private void pushUndo() {
+		short[][] board = weave.getBoard();
+		short[][] copy = new short[board.length][];
+		for (int row = 0; row < board.length; row++) {
+			copy[row] = board[row].clone();
+		}
+		history.push(copy);
+		if (history.size() > 50) {
+			history.removeLast();
+		}
+	}
+
+	private void undo() {
+		if (melodifying) {
+			return;
+		}
+		// skip snapshots that match the board, so every undo does something
+		while (!history.isEmpty() && java.util.Arrays.deepEquals(history.peek(), weave.getBoard())) {
+			history.pop();
+		}
+		if (!history.isEmpty()) {
+			stop();
+			short[][] old = history.pop();
+			noteCount = 0;
+			for (int row = 0; row < old.length; row++) {
+				for (int column = 0; column < old[row].length; column++) {
+					weave.setPixel(column, row, old[row][column]);
+					noteCount += old[row][column] == 0 ? 0 : 1;
+				}
+			}
+		}
+		updateControls();
+		repaint();
+	}
+
 	private void clearBoard() {
 		stop();
+		pushUndo();
 		weave = new Board(weave.getWidth(), weave.getHeight());
 		noteCount = 0;
 		updateControls();
@@ -319,7 +371,10 @@ public final class WeaveCanvas extends JPanel {
 				melodifyPreview = null;
 				updateControls();
 				try {
-					weave = get();
+					Board result = get();
+					pushUndo();
+					weave = result;
+					updateControls();
 				} catch (InterruptedException failure) {
 					Thread.currentThread().interrupt();
 					status.setText("Melodify was interrupted. Try again.");
@@ -335,6 +390,7 @@ public final class WeaveCanvas extends JPanel {
 	private void resizeGrid(String dimensions) {
 		String[] parts = dimensions.split(" × ");
 		stop();
+		history.clear();
 		weave = new Board(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
 		noteCount = 0;
 		cursorColumn = 0;
@@ -380,6 +436,7 @@ public final class WeaveCanvas extends JPanel {
 		try {
 			Board imported = BitmapToBoard.importImage(file, weave.getWidth(), weave.getHeight());
 			stop();
+			pushUndo();
 			weave = imported;
 			noteCount = 0;
 			for (short[] row : weave.getBoard()) {
@@ -415,10 +472,10 @@ public final class WeaveCanvas extends JPanel {
 		int left = offsetX(size);
 		int top = offsetY(size);
 		int gap = size >= 6 ? 1 : 0;
-		short[][] cells = melodifyPreview == null ? weave.getBoard() : melodifyPreview;
 
 		g.setColor(LINE);
 		g.fillRect(left - 1, top - 1, size * weave.getWidth() + 1, size * weave.getHeight() + 1);
+		short[][] cells = melodifyPreview == null ? weave.getBoard() : melodifyPreview;
 		for (int column = 0; column < weave.getWidth(); column++) {
 			boolean playing = column == playingColumn;
 			Color empty = playing ? PLAYHEAD : column / 4 % 2 == 0 ? new Color(0x2F3545) : BEAT;
@@ -455,6 +512,9 @@ public final class WeaveCanvas extends JPanel {
 		}
 		try {
 			activeMusic = MusicGenerator.play(weave, (Instrument) instruments.getSelectedItem(), bpm);
+			if (loop.isSelected()) {
+				activeMusic.loop(Clip.LOOP_CONTINUOUSLY);
+			}
 			playingColumn = 0;
 			playingTimer.start();
 			updateControls();
@@ -480,11 +540,11 @@ public final class WeaveCanvas extends JPanel {
 	private void updatePlayhead() {
 		long position = activeMusic.getLongFramePosition();
 		int length = activeMusic.getFrameLength();
-		if (!activeMusic.isOpen() || position >= length) {
+		if (!activeMusic.isOpen() || (!loop.isSelected() && position >= length)) {
 			stop();
 			return;
 		}
-		playingColumn = (int) (position * weave.getWidth() / length);
+		playingColumn = (int) (position % length * weave.getWidth() / length);
 		repaint();
 	}
 
@@ -495,9 +555,10 @@ public final class WeaveCanvas extends JPanel {
 		stop.setEnabled(activeMusic != null);
 		clear.setEnabled(idle && hasNotes);
 		melodify.setEnabled(idle && hasNotes);
-		animation.setEnabled(idle);
 		save.setEnabled(idle);
 		open.setEnabled(idle);
+		animation.setEnabled(idle);
+		undo.setEnabled(idle && !history.isEmpty());
 		gridSizes.setEnabled(idle);
 		if (melodifying) {
 			status.setText("Rearranging notes…");
@@ -569,7 +630,12 @@ public final class WeaveCanvas extends JPanel {
 		JPanel header = new JPanel(new BorderLayout());
 		header.setOpaque(false);
 		header.add(title, BorderLayout.WEST);
-		header.add(row(play, stop), BorderLayout.EAST);
+		for (JCheckBox box : new JCheckBox[] { animation, loop }) {
+			box.setOpaque(false);
+			box.setForeground(Color.WHITE);
+			box.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+		}
+		header.add(row(loop, undo, play, stop), BorderLayout.EAST);
 
 		styleDropdown(instruments);
 		styleDropdown(gridSizes);
@@ -580,10 +646,6 @@ public final class WeaveCanvas extends JPanel {
 		field.setColumns(4);
 		field.setFont(tempo.getFont());
 		field.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
-
-		animation.setOpaque(false);
-		animation.setForeground(Color.WHITE);
-		animation.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
 
 		JPanel tools = new GamePanel(new BorderLayout());
 		tools.add(row(label("Instrument", instruments), instruments, label("Tempo", tempo), tempo,
