@@ -199,7 +199,7 @@ public final class MelodifyCanvas extends JPanel {
 		GameButton(String text, Color color) {
 			super(text);
 			setBackground(color);
-			setFont(new Font(Font.SANS_SERIF, Font.BOLD, 17));
+			setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
 			setContentAreaFilled(false);
 			setBorderPainted(false);
 			setFocusPainted(false);
@@ -208,7 +208,7 @@ public final class MelodifyCanvas extends JPanel {
 
 		@Override
 		public Dimension getPreferredSize() {
-			return new Dimension(getFontMetrics(getFont()).stringWidth(getText()) + 34, 44);
+			return new Dimension(getFontMetrics(getFont()).stringWidth(getText()) + 28, 40);
 		}
 
 		@Override
@@ -242,7 +242,7 @@ public final class MelodifyCanvas extends JPanel {
 		private int lastWidth;
 
 		WrapLayout() {
-			super(FlowLayout.LEFT, 8, 6);
+			super(FlowLayout.LEFT, 5, 4);
 		}
 
 		@Override
@@ -291,7 +291,7 @@ public final class MelodifyCanvas extends JPanel {
 		GamePanel(LayoutManager layout) {
 			super(layout);
 			setOpaque(false);
-			setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+			setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
 		}
 
 		@Override
@@ -594,7 +594,7 @@ public final class MelodifyCanvas extends JPanel {
 			JToggleButton swatch = new JToggleButton();
 			swatch.setBackground(color);
 			swatch.setOpaque(true);
-			swatch.setPreferredSize(new Dimension(22, 22));
+			swatch.setPreferredSize(new Dimension(20, 20));
 			swatch.setToolTipText(String.format("#%06X", rgb));
 			swatch.getAccessibleContext().setAccessibleName(String.format("Tile color #%06X", rgb));
 			swatch.addActionListener(event -> selectColor(color));
@@ -747,7 +747,7 @@ public final class MelodifyCanvas extends JPanel {
 	}
 
 	private static JPanel row(Component... items) {
-		JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+		JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
 		panel.setOpaque(false);
 		for (Component item : items) {
 			panel.add(item);
@@ -758,7 +758,7 @@ public final class MelodifyCanvas extends JPanel {
 	private static JLabel label(String text, Component control) {
 		JLabel label = new JLabel(text);
 		label.setForeground(Color.WHITE);
-		label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+		label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
 		label.setLabelFor(control);
 		return label;
 	}
@@ -774,7 +774,7 @@ public final class MelodifyCanvas extends JPanel {
 				return arrow;
 			}
 		});
-		box.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+		box.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
 		box.setBackground(Color.WHITE);
 		box.setForeground(INK);
 		box.setBorder(BorderFactory.createLineBorder(Color.BLACK, 3));
@@ -783,7 +783,7 @@ public final class MelodifyCanvas extends JPanel {
 			public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected,
 					boolean focused) {
 				super.getListCellRendererComponent(list, value, index, selected, focused);
-				setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+				setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
 				setBackground(selected ? blue : Color.WHITE);
 				setForeground(selected ? Color.WHITE : INK);
 				return this;
@@ -807,10 +807,13 @@ public final class MelodifyCanvas extends JPanel {
 		JPanel header = new JPanel(new BorderLayout());
 		header.setOpaque(false);
 		header.add(title, BorderLayout.WEST);
+		status.setForeground(Color.WHITE);
+		status.setHorizontalAlignment(SwingConstants.CENTER);
+		header.add(status, BorderLayout.CENTER);
 		for (JCheckBox box : new JCheckBox[] { animation, loop }) {
 			box.setOpaque(false);
 			box.setForeground(Color.WHITE);
-			box.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+			box.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
 		}
 		header.add(row(loop, undo, play, stop), BorderLayout.EAST);
 
@@ -822,7 +825,7 @@ public final class MelodifyCanvas extends JPanel {
 		JTextField field = (JTextField) tempo.getEditor().getEditorComponent();
 		field.setColumns(4);
 		field.setFont(tempo.getFont());
-		field.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+		field.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
 
 		// one wrapping row: whatever doesn't fit moves to the next line
 		JPanel tools = new GamePanel(new WrapLayout());
@@ -837,13 +840,14 @@ public final class MelodifyCanvas extends JPanel {
 		top.add(header, BorderLayout.NORTH);
 		top.add(tools, BorderLayout.SOUTH);
 
-		status.setForeground(Color.WHITE);
 		JPanel footer = new JPanel(new BorderLayout());
 		footer.setOpaque(false);
-		footer.add(status, BorderLayout.WEST);
-		JLabel keys = new JLabel("Arrow keys move, Space toggles");
-		keys.setForeground(Color.WHITE);
-		footer.add(keys, BorderLayout.EAST);
+		JLabel version = new JLabel("Melodify 1.0");
+		version.setForeground(Color.WHITE);
+		footer.add(version, BorderLayout.WEST);
+		JLabel credits = new JLabel("Made by Gatoware and Koh");
+		credits.setForeground(Color.WHITE);
+		footer.add(credits, BorderLayout.EAST);
 
 		JPanel studio = new JPanel(new BorderLayout(0, 12));
 		studio.setBackground(PAPER);
