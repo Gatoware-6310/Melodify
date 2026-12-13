@@ -12,6 +12,7 @@ import java.awt.event.MouseEvent;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.LineUnavailableException;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -25,7 +26,7 @@ import xyz.gatoware.melodify.Melodify;
 public class WeaveCanvas extends JPanel implements ActionListener {
 	private static final int START_CELL = 30; // square size when it opens
 	private static final Color FILLED = new Color(0xE06E22);
-	private Board weave = new Board(30, 15);
+	private static Board weave = new Board(30, 15);
 	private Clip activeMusic;
 	private int playingColumn = -1;
 	private Timer playingTimer;
@@ -47,20 +48,20 @@ public class WeaveCanvas extends JPanel implements ActionListener {
 		addMouseListener(mouse); // presses
 		addMouseMotionListener(mouse); // dragging
 	}
-	
-    public void clearBoard() {
-        for (int y = 0; y < weave.getHeight(); y++) {
-            for (int x = 0; x < weave.getWidth(); x++) {
-                weave.setPixel(x, y, (short) 0);
-            }
-        }
-        repaint();
-    }
-    
-    public void shuffle() {
-        weave = Melodify.melodify(weave, 50000);
-        repaint();
-    }
+
+	public void clearBoard() {
+		for (int y = 0; y < weave.getHeight(); y++) {
+			for (int x = 0; x < weave.getWidth(); x++) {
+				weave.setPixel(x, y, (short) 0);
+			}
+		}
+		repaint();
+	}
+
+	public void shuffle() {
+		weave = Melodify.melodify(weave, 50000);
+		repaint();
+	}
 
 	private short brush = 1; // what the current drag paints
 
@@ -146,30 +147,64 @@ public class WeaveCanvas extends JPanel implements ActionListener {
 			WeaveCanvas canvas = new WeaveCanvas();
 
 			JButton play = new JButton("Play Music");
-            JButton clear = new JButton("Clear");
-            JButton shuffle = new JButton("Suffle");
+			JButton clear = new JButton("Clear");
+			JButton shuffle = new JButton("Shuffle");
+			JButton stop = new JButton("Stop");
 
 			play.addActionListener(event -> canvas.playMusic());
 			clear.addActionListener(event -> canvas.clearBoard());
 			shuffle.addActionListener(event -> canvas.shuffle());
-			
+			stop.addActionListener(event -> canvas.stop());
 
 			JPanel controls = new JPanel();
 			controls.add(play);
 			controls.add(clear);
 			controls.add(shuffle);
+			controls.add(stop);
 
 			frame.add(canvas, BorderLayout.CENTER);
 			frame.add(controls, BorderLayout.SOUTH);
+			String[] choices = { "30x15", "60x30", "100x150", "200x200" };
 
+			JComboBox<String> dropdown = new JComboBox<>(choices);
+
+			dropdown.setSelectedIndex(0);
+
+			dropdown.addActionListener(event -> canvas.dropdownChange((String) dropdown.getSelectedItem()));
+
+			controls.add(dropdown);
 			frame.pack();
 			frame.setLocationRelativeTo(null);
 			frame.setVisible(true);
+
 		});
 	}
 
-	
-	
+	public void dropdownChange(String selected) {
+		String[] dimensions = selected.split("x");
+
+		int width = Integer.parseInt(dimensions[0]);
+		int height = Integer.parseInt(dimensions[1]);
+
+		weave = new Board(width, height);
+
+		stop();
+
+		repaint();
+	}
+
+	public void stop() {
+		if (playingTimer != null)
+			playingTimer.stop();
+
+		if (activeMusic != null) {
+			activeMusic.close();
+			activeMusic = null;
+		}
+
+		playingColumn = -1;
+	}
+
 	@Override
 	public void actionPerformed(ActionEvent e) { // runs on every timer tick
 		long position = activeMusic.getLongFramePosition();
