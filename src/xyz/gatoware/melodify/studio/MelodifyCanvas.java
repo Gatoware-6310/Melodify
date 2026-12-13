@@ -204,6 +204,55 @@ public final class MelodifyCanvas extends JPanel {
 		}
 	}
 
+	// FlowLayout that grows taller when its items wrap
+	private static final class WrapLayout extends FlowLayout {
+		private static final long serialVersionUID = 1L;
+		private int lastWidth;
+
+		WrapLayout() {
+			super(FlowLayout.LEFT, 8, 6);
+		}
+
+		@Override
+		public Dimension preferredLayoutSize(Container target) {
+			Insets insets = target.getInsets();
+			int limit = target.getWidth() > 0 ? target.getWidth() - insets.left - insets.right - getHgap() * 2
+					: Integer.MAX_VALUE;
+			int widest = 0;
+			int height = 0;
+			int rowWidth = 0;
+			int rowHeight = 0;
+			for (Component item : target.getComponents()) {
+				Dimension size = item.getPreferredSize();
+				if (rowWidth > 0 && (long) rowWidth + getHgap() + size.width > limit) {
+					height += rowHeight + getVgap();
+					rowWidth = 0;
+					rowHeight = 0;
+				}
+				rowWidth += (rowWidth > 0 ? getHgap() : 0) + size.width;
+				rowHeight = Math.max(rowHeight, size.height);
+				widest = Math.max(widest, rowWidth);
+			}
+			return new Dimension(widest + insets.left + insets.right + getHgap() * 2,
+					height + rowHeight + insets.top + insets.bottom + getVgap() * 2);
+		}
+
+		@Override
+		public Dimension minimumLayoutSize(Container target) {
+			return preferredLayoutSize(target);
+		}
+
+		@Override
+		public void layoutContainer(Container target) {
+			super.layoutContainer(target);
+			// when the width changes, ask the window to recalculate the height
+			if (target.getWidth() != lastWidth) {
+				lastWidth = target.getWidth();
+				SwingUtilities.invokeLater(((JComponent) target)::revalidate);
+			}
+		}
+	}
+
 	private static final class GamePanel extends JPanel {
 		private static final long serialVersionUID = 1L;
 
@@ -647,10 +696,13 @@ public final class MelodifyCanvas extends JPanel {
 		field.setFont(tempo.getFont());
 		field.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
 
-		JPanel tools = new GamePanel(new BorderLayout());
-		tools.add(row(label("Instrument", instruments), instruments, label("Tempo", tempo), tempo,
-				label("Grid", gridSizes), gridSizes, label("Brush", brushSizes), brushSizes), BorderLayout.WEST);
-		tools.add(row(melodify, animation, clear, open, save), BorderLayout.EAST);
+		// one wrapping row: whatever doesn't fit moves to the next line
+		JPanel tools = new GamePanel(new WrapLayout());
+		for (Component group : new Component[] { row(label("Instrument", instruments), instruments),
+				row(label("Tempo", tempo), tempo), row(label("Grid", gridSizes), gridSizes),
+				row(label("Brush", brushSizes), brushSizes), melodify, animation, clear, open, save }) {
+			tools.add(group);
+		}
 
 		JPanel top = new JPanel(new BorderLayout(0, 10));
 		top.setOpaque(false);
@@ -679,8 +731,8 @@ public final class MelodifyCanvas extends JPanel {
 			JFrame frame = new JFrame("Melodify");
 			frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 			frame.setContentPane(new MelodifyCanvas().createStudio());
-			frame.pack();
-			frame.setMinimumSize(new Dimension(frame.getWidth(), 420));
+			frame.setSize(1100, 750);
+			frame.setMinimumSize(new Dimension(640, 560));
 			frame.setLocationRelativeTo(null);
 			frame.setVisible(true);
 		});
