@@ -336,7 +336,7 @@ public class Melodify {
                 swap(cells,from,to,w);
                 stagnant++;
             }
-            if (preview != null && (i + 1) % 100 == 0 && i + 1 < steps) {
+            if (preview != null && (i + 1) % 700 == 0 && i + 1 < steps) {
                 preview.accept(copy(cells));
             }
         }

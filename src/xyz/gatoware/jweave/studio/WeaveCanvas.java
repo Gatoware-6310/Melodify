@@ -283,7 +283,7 @@ public final class WeaveCanvas extends JPanel {
 				return Melodify.melodify(copy, 200_000, frame -> {
 					publish(frame);
 					try {
-						Thread.sleep(5);
+						Thread.sleep(2);
 					} catch (InterruptedException failure) {
 						Thread.currentThread().interrupt();
 						throw new IllegalStateException("Melodify preview interrupted", failure);
