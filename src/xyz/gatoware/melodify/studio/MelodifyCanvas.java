@@ -1,4 +1,4 @@
-package xyz.gatoware.jweave.studio;
+package xyz.gatoware.melodify.studio;
 
 import java.awt.*;
 import java.awt.event.*;
@@ -16,13 +16,13 @@ import javax.swing.Timer;
 import javax.swing.border.Border;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
-import xyz.gatoware.jweave.Board;
-import xyz.gatoware.jweave.MusicGenerator;
-import xyz.gatoware.jweave.MusicGenerator.Instrument;
-import xyz.gatoware.jweave.bitmap.BitmapToBoard;
+import xyz.gatoware.melodify.Board;
+import xyz.gatoware.melodify.MusicGenerator;
+import xyz.gatoware.melodify.MusicGenerator.Instrument;
+import xyz.gatoware.melodify.bitmap.BitmapToBoard;
 import xyz.gatoware.melodify.Melodify;
 
-public final class WeaveCanvas extends JPanel {
+public final class MelodifyCanvas extends JPanel {
 	private static final long serialVersionUID = 1L;
 	private static final Color PAPER = new Color(0x2B3A67);
 	private static final Color INK = new Color(0x111111);
@@ -32,7 +32,7 @@ public final class WeaveCanvas extends JPanel {
 	private static final Color BEAT = new Color(0x3B4252);
 	private static final Color PLAYHEAD = new Color(0x5B7FD1);
 
-	private Board weave = new Board(30, 15);
+	private Board board = new Board(30, 15);
 	private final JComboBox<Instrument> instruments = new JComboBox<>(Instrument.values());
 	private final JComboBox<String> gridSizes = new JComboBox<>(
 			new String[] { "30 × 15", "60 × 30", "120 × 60", "240 × 120" });
@@ -57,12 +57,12 @@ public final class WeaveCanvas extends JPanel {
 	private int playingColumn = -1;
 	private int noteCount;
 	private int cursorColumn;
-	private int cursorRow = weave.getHeight() - 1;
+	private int cursorRow = board.getHeight() - 1;
 	private short brush;
 	private boolean melodifying;
 	private short[][] melodifyPreview;
 
-	public WeaveCanvas() {
+	public MelodifyCanvas() {
 		setPreferredSize(new Dimension(900, 450));
 		setBackground(PAPER);
 		setFocusable(true);
@@ -239,8 +239,8 @@ public final class WeaveCanvas extends JPanel {
 	}
 
 	private void moveCursor(int columns, int rows) {
-		cursorColumn = Math.max(0, Math.min(cursorColumn + columns, weave.getWidth() - 1));
-		cursorRow = Math.max(0, Math.min(cursorRow + rows, weave.getHeight() - 1));
+		cursorColumn = Math.max(0, Math.min(cursorColumn + columns, board.getWidth() - 1));
+		cursorRow = Math.max(0, Math.min(cursorRow + rows, board.getHeight() - 1));
 		repaint();
 	}
 
@@ -251,7 +251,7 @@ public final class WeaveCanvas extends JPanel {
 		int size = cellSize();
 		int x = event.getX() - offsetX(size);
 		int y = event.getY() - offsetY(size);
-		if (x < 0 || y < 0 || x >= size * weave.getWidth() || y >= size * weave.getHeight()) {
+		if (x < 0 || y < 0 || x >= size * board.getWidth() || y >= size * board.getHeight()) {
 			return;
 		}
 		cursorColumn = x / size;
@@ -266,7 +266,7 @@ public final class WeaveCanvas extends JPanel {
 		int startRow = cursorRow - (width - 1) / 2;
 		for (int row = startRow; row < startRow + width; row++) {
 			for (int column = startColumn; column < startColumn + width; column++) {
-				if (row >= 0 && row < weave.getHeight() && column >= 0 && column < weave.getWidth()) {
+				if (row >= 0 && row < board.getHeight() && column >= 0 && column < board.getWidth()) {
 					setNote(column, row, brush);
 				}
 			}
@@ -274,7 +274,7 @@ public final class WeaveCanvas extends JPanel {
 	}
 
 	private short toggleValue(int column, int row) {
-		return (short) (weave.getBoard()[row][column] == 0 ? 1 : 0);
+		return (short) (board.getBoard()[row][column] == 0 ? 1 : 0);
 	}
 
 	private void setNote(int column, int row, short value) {
@@ -282,8 +282,8 @@ public final class WeaveCanvas extends JPanel {
 			status.setText("Stop playback to add notes.");
 			return;
 		}
-		if (weave.getBoard()[row][column] != value) {
-			weave.setPixel(column, row, value);
+		if (board.getBoard()[row][column] != value) {
+			board.setPixel(column, row, value);
 			noteCount += value == 0 ? -1 : 1;
 			updateControls();
 		}
@@ -291,7 +291,7 @@ public final class WeaveCanvas extends JPanel {
 	}
 
 	private void pushUndo() {
-		short[][] board = weave.getBoard();
+		short[][] board = this.board.getBoard();
 		short[][] copy = new short[board.length][];
 		for (int row = 0; row < board.length; row++) {
 			copy[row] = board[row].clone();
@@ -307,7 +307,7 @@ public final class WeaveCanvas extends JPanel {
 			return;
 		}
 		// skip snapshots that match the board, so every undo does something
-		while (!history.isEmpty() && java.util.Arrays.deepEquals(history.peek(), weave.getBoard())) {
+		while (!history.isEmpty() && java.util.Arrays.deepEquals(history.peek(), board.getBoard())) {
 			history.pop();
 		}
 		if (!history.isEmpty()) {
@@ -316,7 +316,7 @@ public final class WeaveCanvas extends JPanel {
 			noteCount = 0;
 			for (int row = 0; row < old.length; row++) {
 				for (int column = 0; column < old[row].length; column++) {
-					weave.setPixel(column, row, old[row][column]);
+					board.setPixel(column, row, old[row][column]);
 					noteCount += old[row][column] == 0 ? 0 : 1;
 				}
 			}
@@ -328,7 +328,7 @@ public final class WeaveCanvas extends JPanel {
 	private void clearBoard() {
 		stop();
 		pushUndo();
-		weave = new Board(weave.getWidth(), weave.getHeight());
+		board = new Board(board.getWidth(), board.getHeight());
 		noteCount = 0;
 		updateControls();
 		repaint();
@@ -339,9 +339,9 @@ public final class WeaveCanvas extends JPanel {
 		boolean animate = animation.isSelected();
 		melodifying = true;
 		updateControls();
-		Board copy = new Board(weave.getWidth(), weave.getHeight());
-		for (int row = 0; row < weave.getHeight(); row++) {
-			System.arraycopy(weave.getBoard()[row], 0, copy.getBoard()[row], 0, weave.getWidth());
+		Board copy = new Board(board.getWidth(), board.getHeight());
+		for (int row = 0; row < board.getHeight(); row++) {
+			System.arraycopy(board.getBoard()[row], 0, copy.getBoard()[row], 0, board.getWidth());
 		}
 		new SwingWorker<Board, short[][]>() {
 			@Override
@@ -373,7 +373,7 @@ public final class WeaveCanvas extends JPanel {
 				try {
 					Board result = get();
 					pushUndo();
-					weave = result;
+					board = result;
 					updateControls();
 				} catch (InterruptedException failure) {
 					Thread.currentThread().interrupt();
@@ -391,10 +391,10 @@ public final class WeaveCanvas extends JPanel {
 		String[] parts = dimensions.split(" × ");
 		stop();
 		history.clear();
-		weave = new Board(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+		board = new Board(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
 		noteCount = 0;
 		cursorColumn = 0;
-		cursorRow = weave.getHeight() - 1;
+		cursorRow = board.getHeight() - 1;
 		updateControls();
 		repaint();
 	}
@@ -419,7 +419,7 @@ public final class WeaveCanvas extends JPanel {
 			return;
 		}
 		try {
-			BitmapToBoard.exportPng(weave, file);
+			BitmapToBoard.exportPng(board, file);
 			status.setText("Saved " + file.getName());
 		} catch (IOException failure) {
 			status.setText("Could not save. Try another folder.");
@@ -434,12 +434,12 @@ public final class WeaveCanvas extends JPanel {
 		}
 		File file = chooser.getSelectedFile();
 		try {
-			Board imported = BitmapToBoard.importImage(file, weave.getWidth(), weave.getHeight());
+			Board imported = BitmapToBoard.importImage(file, board.getWidth(), board.getHeight());
 			stop();
 			pushUndo();
-			weave = imported;
+			board = imported;
 			noteCount = 0;
-			for (short[] row : weave.getBoard()) {
+			for (short[] row : board.getBoard()) {
 				for (short note : row) {
 					if (note != 0) {
 						noteCount++;
@@ -454,15 +454,15 @@ public final class WeaveCanvas extends JPanel {
 	}
 
 	private int cellSize() {
-		return Math.max(1, Math.min((getWidth() - 4) / weave.getWidth(), (getHeight() - 4) / weave.getHeight()));
+		return Math.max(1, Math.min((getWidth() - 4) / board.getWidth(), (getHeight() - 4) / board.getHeight()));
 	}
 
 	private int offsetX(int size) {
-		return (getWidth() - size * weave.getWidth()) / 2;
+		return (getWidth() - size * board.getWidth()) / 2;
 	}
 
 	private int offsetY(int size) {
-		return (getHeight() - size * weave.getHeight()) / 2;
+		return (getHeight() - size * board.getHeight()) / 2;
 	}
 
 	@Override
@@ -474,12 +474,12 @@ public final class WeaveCanvas extends JPanel {
 		int gap = size >= 6 ? 1 : 0;
 
 		g.setColor(LINE);
-		g.fillRect(left - 1, top - 1, size * weave.getWidth() + 1, size * weave.getHeight() + 1);
-		short[][] cells = melodifyPreview == null ? weave.getBoard() : melodifyPreview;
-		for (int column = 0; column < weave.getWidth(); column++) {
+		g.fillRect(left - 1, top - 1, size * board.getWidth() + 1, size * board.getHeight() + 1);
+		short[][] cells = melodifyPreview == null ? board.getBoard() : melodifyPreview;
+		for (int column = 0; column < board.getWidth(); column++) {
 			boolean playing = column == playingColumn;
 			Color empty = playing ? PLAYHEAD : column / 4 % 2 == 0 ? new Color(0x2F3545) : BEAT;
-			for (int row = 0; row < weave.getHeight(); row++) {
+			for (int row = 0; row < board.getHeight(); row++) {
 				boolean filled = cells[row][column] != 0;
 				g.setColor(filled ? (playing ? MADDER : NOTE) : empty);
 				g.fillRect(left + column * size, top + row * size, size - gap, size - gap);
@@ -511,7 +511,7 @@ public final class WeaveCanvas extends JPanel {
 			return;
 		}
 		try {
-			activeMusic = MusicGenerator.play(weave, (Instrument) instruments.getSelectedItem(), bpm);
+			activeMusic = MusicGenerator.play(board, (Instrument) instruments.getSelectedItem(), bpm);
 			if (loop.isSelected()) {
 				activeMusic.loop(Clip.LOOP_CONTINUOUSLY);
 			}
@@ -544,7 +544,7 @@ public final class WeaveCanvas extends JPanel {
 			stop();
 			return;
 		}
-		playingColumn = (int) (position % length * weave.getWidth() / length);
+		playingColumn = (int) (position % length * board.getWidth() / length);
 		repaint();
 	}
 
@@ -621,7 +621,7 @@ public final class WeaveCanvas extends JPanel {
 			@Override
 			protected void paintComponent(Graphics graphics) {
 				Graphics2D g = smooth(graphics);
-				outlinedText(g, "JWeave", new Font(Font.SANS_SERIF, Font.BOLD, 34), 4, 36);
+				outlinedText(g, "Melodify", new Font(Font.SANS_SERIF, Font.BOLD, 34), 4, 36);
 				g.dispose();
 			}
 		};
@@ -676,9 +676,9 @@ public final class WeaveCanvas extends JPanel {
 
 	public static void main(String[] args) {
 		SwingUtilities.invokeLater(() -> {
-			JFrame frame = new JFrame("JWeave");
+			JFrame frame = new JFrame("Melodify");
 			frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-			frame.setContentPane(new WeaveCanvas().createStudio());
+			frame.setContentPane(new MelodifyCanvas().createStudio());
 			frame.pack();
 			frame.setMinimumSize(new Dimension(frame.getWidth(), 420));
 			frame.setLocationRelativeTo(null);

@@ -1,4 +1,4 @@
-package xyz.gatoware.jweave;
+package xyz.gatoware.melodify;
 
 public class Board {
 	private short[][] board;

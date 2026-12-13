@@ -1,4 +1,4 @@
-# JWeave roadmap: turn pixel art into music
+# Melodify roadmap: turn pixel art into music
 
 **Ship this:** Draw pixel art, press **Play Music** to hear a literal version,
 then press **Make It Musical** to hear an arranged version of the same drawing.
@@ -10,7 +10,7 @@ Pixel canvas -> Board -> note steps -> Play Music (original)
 
 ## 0. Working baseline
 
-Run `WeaveCanvas` in Eclipse. Each column is a step in time. Higher lit pixels
+Run `MelodifyCanvas` in Eclipse. Each column is a step in time. Higher lit pixels
 play higher notes in a pentatonic scale, the lowest lit pixel adds bass two
 octaves down, and empty columns are rests. The existing Play Music button
 leaves the drawing untouched.
@@ -20,7 +20,7 @@ leaves the drawing untouched.
 | Owner | Start here | Done when |
 | --- | --- | --- |
 | **Ammar: music backend** | In `MusicGenerator`, separate “read the board into note steps” from “turn the steps into sound.” Then implement the arranger. Make it deterministic for a given seed and keep the original Play path. | Tests show both play modes use the same notes, the same seed gives the same output, rests remain in place, and neither path changes the drawing. |
-| **Teammate: canvas and controls** | In `studio/WeaveCanvas.java`, add click-and-drag drawing, Clear, and a built-in demo pattern. Add a separate Make It Musical button once the backend is ready. | A first-time user can load or draw a pattern and switch between both play modes without the art changing. |
+| **Teammate: canvas and controls** | In `studio/MelodifyCanvas.java`, add click-and-drag drawing, Clear, and a built-in demo pattern. Add a separate Make It Musical button once the backend is ready. | A first-time user can load or draw a pattern and switch between both play modes without the art changing. |
 
 **Handoff:** Keep `MusicGenerator.play(Board)` for the existing button.
 Ammar adds `MusicGenerator.playArranged(Board, long seed)` with the same return

@@ -1,4 +1,4 @@
-package xyz.gatoware.jweave;
+package xyz.gatoware.melodify;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;

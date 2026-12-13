@@ -1,4 +1,4 @@
-package xyz.gatoware.jweave;
+package xyz.gatoware.melodify;
 
 /** Maps the full height of a grid onto a playable pentatonic range. */
 public final class NoteScale {

@@ -3,8 +3,8 @@ package xyz.gatoware.melodify;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.function.Consumer;
-import xyz.gatoware.jweave.Board;
-import xyz.gatoware.jweave.NoteScale;
+import xyz.gatoware.melodify.Board;
+import xyz.gatoware.melodify.NoteScale;
 
 public class Melodify {
     private static final Random random = new Random();

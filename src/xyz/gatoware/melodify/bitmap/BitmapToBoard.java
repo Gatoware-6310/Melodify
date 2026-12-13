@@ -1,4 +1,4 @@
-package xyz.gatoware.jweave.bitmap;
+package xyz.gatoware.melodify.bitmap;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -6,7 +6,7 @@ import java.io.IOException;
 
 import javax.imageio.ImageIO;
 
-import xyz.gatoware.jweave.Board;
+import xyz.gatoware.melodify.Board;
 
 public class BitmapToBoard {
 

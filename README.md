@@ -1,4 +1,4 @@
-# JWeave
+# Melodify
 
 ## Eclipse setup
 
@@ -24,8 +24,8 @@ person uses their workspace's default Java installation.
 
 2. In Eclipse, choose **File > Import > General > Existing Projects into
    Workspace**. Select the repository root, leave **Copy projects into workspace**
-   unchecked, and import **JWeave**.
-3. Open `src/xyz/gatoware/jweave/studio/WeaveCanvas.java` and choose **Run As > Java Application**.
+   unchecked, and import **JWeave** (the Eclipse project name).
+3. Open `src/xyz/gatoware/melodify/studio/MelodifyCanvas.java` and choose **Run As > Java Application**.
    Click or drag to draw notes, choose an **Instrument**, then click **Play**.
    You can also move through the grid with the arrow keys and toggle a note with
    Space. Columns play from left to right, with empty columns playing as rests.
