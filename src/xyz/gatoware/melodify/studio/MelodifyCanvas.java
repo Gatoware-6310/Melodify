@@ -18,6 +18,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 import xyz.gatoware.melodify.Board;
 import xyz.gatoware.melodify.MusicGenerator;
+import xyz.gatoware.melodify.NoteScale;
 import xyz.gatoware.melodify.MusicGenerator.Instrument;
 import xyz.gatoware.melodify.bitmap.BitmapToBoard;
 import xyz.gatoware.melodify.Melodify;
@@ -27,10 +28,21 @@ public final class MelodifyCanvas extends JPanel {
 	private static final Color PAPER = new Color(0x2B3A67);
 	private static final Color INK = new Color(0x111111);
 	private Color noteColor = new Color(0xD8B4FE);
+	private final java.util.List<Color> tileColors = new java.util.ArrayList<>();
+	private final java.util.Map<Integer, Short> colorIds = new java.util.HashMap<>();
+	private final java.util.List<JToggleButton> quickColorButtons = new java.util.ArrayList<>();
+	private final ButtonGroup quickColorGroup = new ButtonGroup();
+	private static final int[] QUICK_COLORS = {
+		0xD8B4FE, 0xFFFFFF, 0xC4C9D4, 0x667085, 0x242938, 0xF87171,
+		0xEF4444, 0xB91C1C, 0xFB923C, 0xFBBF24, 0xFDE047, 0xBEF264,
+		0x4ADE80, 0x10B981, 0x2DD4BF, 0x22D3EE, 0x38BDF8, 0x3B82F6,
+		0x6366F1, 0x818CF8, 0xA78BFA, 0xA855F7, 0xE879F9, 0xF472B6
+	};
 	private static final Color MADDER = new Color(0xFF7A1A);
 	private static final Color LINE = new Color(0x111111);
 	private static final Color BEAT = new Color(0x3B4252);
 	private static final Color PLAYHEAD = new Color(0x5B7FD1);
+	private static final int LABEL_WIDTH = 40;
 
 	private Board board = new Board(30, 15);
 	private final JComboBox<Instrument> instruments = new JComboBox<>(Instrument.values());
@@ -60,10 +72,16 @@ public final class MelodifyCanvas extends JPanel {
 	private int cursorColumn;
 	private int cursorRow = board.getHeight() - 1;
 	private short brush;
+	private boolean strokeActive;
+	private boolean eraseOnRelease;
+	private boolean dragged;
+	private int strokeColumn, strokeRow;
 	private boolean melodifying;
 	private short[][] melodifyPreview;
 
 	public MelodifyCanvas() {
+		tileColors.add(null); // zero is reserved for an empty tile
+		colorId(noteColor);
 		setPreferredSize(new Dimension(900, 450));
 		setBackground(PAPER);
 		setFocusable(true);
@@ -94,16 +112,25 @@ public final class MelodifyCanvas extends JPanel {
 			@Override
 			public void mousePressed(MouseEvent event) {
 				if (SwingUtilities.isLeftMouseButton(event)) {
-					brush = 1;
 					paintAt(event, true);
 				}
 			}
 
 			@Override
 			public void mouseDragged(MouseEvent event) {
-				if (SwingUtilities.isLeftMouseButton(event)) {
+				if (strokeActive && SwingUtilities.isLeftMouseButton(event)) {
+					dragged = true;
 					paintAt(event, false);
 				}
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent event) {
+				if (SwingUtilities.isLeftMouseButton(event) && eraseOnRelease && !dragged && !melodifying) {
+					paintBrush(strokeColumn, strokeRow, (short) 0);
+				}
+				strokeActive = false;
+				eraseOnRelease = false;
 			}
 		};
 		addMouseListener(mouse);
@@ -118,7 +145,10 @@ public final class MelodifyCanvas extends JPanel {
 		gridSizes.addActionListener(event -> resizeGrid((String) gridSizes.getSelectedItem()));
 		tempo.setSelectedItem("120");
 		tempo.addActionListener(event -> restartIfPlaying());
-		instruments.addActionListener(event -> restartIfPlaying());
+		instruments.addActionListener(event -> {
+			restartIfPlaying();
+			repaint();
+		});
 		undo.addActionListener(event -> undo());
 		colorPicker.addActionListener(event -> pickColor());
 		loop.addActionListener(event -> restartIfPlaying());
@@ -296,6 +326,11 @@ public final class MelodifyCanvas extends JPanel {
 	}
 
 	private void paintAt(MouseEvent event, boolean pressed) {
+		if (pressed) {
+			strokeActive = false;
+			eraseOnRelease = false;
+			dragged = false;
+		}
 		if (melodifying) {
 			return;
 		}
@@ -310,22 +345,31 @@ public final class MelodifyCanvas extends JPanel {
 		if (pressed) {
 			requestFocusInWindow();
 			pushUndo();
-			brush = toggleValue(cursorColumn, cursorRow);
+			strokeActive = true;
+			brush = colorId(noteColor);
+			strokeColumn = cursorColumn;
+			strokeRow = cursorRow;
+			eraseOnRelease = board.getBoard()[cursorRow][cursorColumn] == brush;
 		}
+		paintBrush(cursorColumn, cursorRow, brush);
+	}
+
+	private void paintBrush(int columnAt, int rowAt, short value) {
 		int width = (Integer) brushSizes.getSelectedItem();
-		int startColumn = cursorColumn - (width - 1) / 2;
-		int startRow = cursorRow - (width - 1) / 2;
+		int startColumn = columnAt - (width - 1) / 2;
+		int startRow = rowAt - (width - 1) / 2;
 		for (int row = startRow; row < startRow + width; row++) {
 			for (int column = startColumn; column < startColumn + width; column++) {
 				if (row >= 0 && row < board.getHeight() && column >= 0 && column < board.getWidth()) {
-					setNote(column, row, brush);
+					setNote(column, row, value);
 				}
 			}
 		}
 	}
 
 	private short toggleValue(int column, int row) {
-		return (short) (board.getBoard()[row][column] == 0 ? 1 : 0);
+		short selected = colorId(noteColor);
+		return board.getBoard()[row][column] == selected ? 0 : selected;
 	}
 
 	private void setNote(int column, int row, short value) {
@@ -334,8 +378,10 @@ public final class MelodifyCanvas extends JPanel {
 			return;
 		}
 		if (board.getBoard()[row][column] != value) {
+			short previous = board.getBoard()[row][column];
 			board.setPixel(column, row, value);
-			noteCount += value == 0 ? -1 : 1;
+			if (previous == 0) noteCount++;
+			if (value == 0) noteCount--;
 			updateControls();
 		}
 		repaint();
@@ -470,7 +516,7 @@ public final class MelodifyCanvas extends JPanel {
 			return;
 		}
 		try {
-			BitmapToBoard.exportPng(board, file);
+			BitmapToBoard.exportPng(board, file, this::tileColor);
 			status.setText("Saved " + file.getName());
 		} catch (IOException failure) {
 			status.setText("Could not save. Try another folder.");
@@ -485,7 +531,7 @@ public final class MelodifyCanvas extends JPanel {
 		}
 		File file = chooser.getSelectedFile();
 		try {
-			Board imported = BitmapToBoard.importImage(file, board.getWidth(), board.getHeight());
+			Board imported = BitmapToBoard.importImage(file, board.getWidth(), board.getHeight(), this::colorId);
 			stop();
 			pushUndo();
 			board = imported;
@@ -507,21 +553,92 @@ public final class MelodifyCanvas extends JPanel {
 	private void pickColor() {
 		Color chosen = JColorChooser.showDialog(this, "Tile color", noteColor);
 		if (chosen != null) { // null means the dialog was cancelled
-			noteColor = chosen;
-			repaint();
+			selectColor(chosen);
 		}
 	}
 
+	private short colorId(Color color) {
+		int rgb = color.getRGB() & 0xFFFFFF;
+		Short existing = colorIds.get(rgb);
+		if (existing != null) return existing;
+		if (tileColors.size() > 0xFFFF) {
+			throw new IllegalStateException("Too many tile colors");
+		}
+		short id = (short) tileColors.size();
+		tileColors.add(new Color(rgb));
+		colorIds.put(rgb, id);
+		return id;
+	}
+
+	private Color tileColor(short id) {
+		return tileColors.get(Short.toUnsignedInt(id));
+	}
+
+	private void selectColor(Color color) {
+		noteColor = color;
+		quickColorGroup.clearSelection();
+		for (JToggleButton button : quickColorButtons) {
+			boolean selected = button.getBackground().getRGB() == color.getRGB();
+			button.setSelected(selected);
+			button.setBorder(BorderFactory.createLineBorder(selected ? Color.WHITE : Color.BLACK, selected ? 3 : 1));
+		}
+		colorPicker.setToolTipText(String.format("Current tile color: #%06X", color.getRGB() & 0xFFFFFF));
+		repaint();
+	}
+
+	private JPanel quickColors() {
+		JPanel palette = new JPanel(new GridLayout(2, 12, 3, 3));
+		palette.setOpaque(false);
+		for (int rgb : QUICK_COLORS) {
+			Color color = new Color(rgb);
+			JToggleButton swatch = new JToggleButton();
+			swatch.setBackground(color);
+			swatch.setOpaque(true);
+			swatch.setPreferredSize(new Dimension(22, 22));
+			swatch.setToolTipText(String.format("#%06X", rgb));
+			swatch.getAccessibleContext().setAccessibleName(String.format("Tile color #%06X", rgb));
+			swatch.addActionListener(event -> selectColor(color));
+			quickColorGroup.add(swatch);
+			quickColorButtons.add(swatch);
+			palette.add(swatch);
+		}
+		selectColor(noteColor);
+		return palette;
+	}
+
 	private int cellSize() {
-		return Math.max(1, Math.min((getWidth() - 4) / board.getWidth(), (getHeight() - 4) / board.getHeight()));
+		return Math.max(1, Math.min((getWidth() - LABEL_WIDTH - 4) / board.getWidth(), (getHeight() - 4) / board.getHeight()));
 	}
 
 	private int offsetX(int size) {
-		return (getWidth() - size * board.getWidth()) / 2;
+		return LABEL_WIDTH + (getWidth() - LABEL_WIDTH - size * board.getWidth()) / 2;
 	}
 
 	private int offsetY(int size) {
 		return (getHeight() - size * board.getHeight()) / 2;
+	}
+
+	private void paintNoteLabels(Graphics g, int left, int top, int size) {
+		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
+		FontMetrics metrics = g.getFontMetrics();
+		g.setColor(Color.WHITE);
+		int previousBottom = Integer.MIN_VALUE;
+		int height = board.getHeight();
+		for (int start = 0; start < height;) {
+			int pitch = NoteScale.pitch(height - 1 - start, height);
+			int end = start + 1;
+			while (end < height && NoteScale.pitch(height - 1 - end, height) == pitch) end++;
+			int center = top + (start + end) * size / 2;
+			int baseline = center + (metrics.getAscent() - metrics.getDescent()) / 2;
+			if (baseline - metrics.getAscent() >= previousBottom + 2) {
+				int midi = 60 + pitch - (instruments.getSelectedItem() == Instrument.BASS_SYNTH ? 12 : 0);
+				String[] names = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
+				String label = names[midi % 12] + (midi / 12 - 1);
+				g.drawString(label, left - 6 - metrics.stringWidth(label), baseline);
+				previousBottom = baseline + metrics.getDescent();
+			}
+			start = end;
+		}
 	}
 
 	@Override
@@ -532,6 +649,7 @@ public final class MelodifyCanvas extends JPanel {
 		int top = offsetY(size);
 		int gap = size >= 6 ? 1 : 0;
 
+		paintNoteLabels(g, left, top, size);
 		g.setColor(LINE);
 		g.fillRect(left - 1, top - 1, size * board.getWidth() + 1, size * board.getHeight() + 1);
 		short[][] cells = melodifyPreview == null ? board.getBoard() : melodifyPreview;
@@ -540,7 +658,7 @@ public final class MelodifyCanvas extends JPanel {
 			Color empty = playing ? PLAYHEAD : column / 4 % 2 == 0 ? new Color(0x2F3545) : BEAT;
 			for (int row = 0; row < board.getHeight(); row++) {
 				boolean filled = cells[row][column] != 0;
-				g.setColor(filled ? (playing ? MADDER : noteColor) : empty);
+				g.setColor(filled ? (playing ? MADDER : tileColor(cells[row][column])) : empty);
 				g.fillRect(left + column * size, top + row * size, size - gap, size - gap);
 			}
 		}
@@ -710,7 +828,7 @@ public final class MelodifyCanvas extends JPanel {
 		JPanel tools = new GamePanel(new WrapLayout());
 		for (Component group : new Component[] { row(label("Instrument", instruments), instruments),
 				row(label("Tempo", tempo), tempo), row(label("Grid", gridSizes), gridSizes),
-				row(label("Brush", brushSizes), brushSizes), melodify, animation, clear, colorPicker, open, save }) {
+				row(label("Brush", brushSizes), brushSizes), melodify, animation, clear, colorPicker, quickColors(), open, save }) {
 			tools.add(group);
 		}
 

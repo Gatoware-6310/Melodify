@@ -31,7 +31,11 @@ person uses their workspace's default Java installation.
    Space. Columns play from left to right, with empty columns playing as rests.
    The lowest filled cell in each column also plays a bass note two octaves down.
    All grid sizes span the same playable pitch range; on taller grids, neighboring
-   rows can play the same note.
+   rows can play the same note. Note labels appear to the left of the grid.
+   Choose a quick color or use **Tile color** for
+   a custom color. Click an empty tile to add a note, a differently colored tile
+   to recolor it, or a tile in the selected color to erase it. Saved PNGs retain
+   tile colors and use transparency for empty cells.
 
 Git ignores the local Eclipse files and compiled output. The templates in
 `eclipse/` are shared so each collaborator can set up the project after cloning.

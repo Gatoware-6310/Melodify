@@ -1,8 +1,10 @@
 package xyz.gatoware.melodify.bitmap;
 
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.function.Function;
 
 import javax.imageio.ImageIO;
 
@@ -30,6 +32,35 @@ public class BitmapToBoard {
 		if (!ImageIO.write(image, "png", file)) {
 			throw new IOException("PNG writer unavailable");
 		}
+	}
+
+	/** Export colored tiles with transparent empty cells for lossless round trips. */
+	public static void exportPng(Board board, File file, Function<Short, Color> colorForTile) throws IOException {
+		BufferedImage image = new BufferedImage(board.getWidth(), board.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		short[][] notes = board.getBoard();
+		for (int y = 0; y < board.getHeight(); y++) {
+			for (int x = 0; x < board.getWidth(); x++) {
+				short tile = notes[y][x];
+				image.setRGB(x, y, tile == 0 ? 0 : colorForTile.apply(tile).getRGB());
+			}
+		}
+		if (!ImageIO.write(image, "png", file)) throw new IOException("PNG writer unavailable");
+	}
+
+	/** Import transparent images as colored tiles; retain monochrome image import behavior. */
+	public static Board importImage(File file, int width, int height, Function<Color, Short> colorId) throws IOException {
+		BufferedImage image = readImage(file);
+		if (!image.getColorModel().hasAlpha()) return toBoard(image, width, height);
+		Board board = new Board(width, height);
+		for (int y = 0; y < height; y++) {
+			int sourceY = (int) ((y + 0.5) * image.getHeight() / height);
+			for (int x = 0; x < width; x++) {
+				int sourceX = (int) ((x + 0.5) * image.getWidth() / width);
+				int argb = image.getRGB(sourceX, sourceY);
+				if ((argb >>> 24) > 127) board.setPixel(x, y, colorId.apply(new Color(argb)));
+			}
+		}
+		return board;
 	}
 
 	private static BufferedImage readImage(File file) throws IOException {
