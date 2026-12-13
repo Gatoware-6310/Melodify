@@ -59,7 +59,7 @@ public final class WeaveCanvas extends JPanel {
 	private final JButton play = new JButton("Play");
 	private final JButton stop = new JButton("Stop");
 	private final JButton clear = new JButton("Clear");
-	private final JButton shuffle = new JButton("Shuffle");
+	private final JButton melodify = new JButton("Melodify");
 	private final JButton upload = new JButton("Upload");
 	private final JButton save = new JButton("Save");
 	private final JLabel status = new JLabel();
@@ -121,7 +121,7 @@ public final class WeaveCanvas extends JPanel {
 		play.addActionListener(event -> playMusic());
 		stop.addActionListener(event -> stop());
 		clear.addActionListener(event -> clearBoard());
-		shuffle.addActionListener(event -> shuffle());
+		melodify.addActionListener(event -> melodify());
 		gridSizes.addActionListener(event -> resizeGrid((String) gridSizes.getSelectedItem()));
 		save.addActionListener(event -> saveImage());
 		upload.addActionListener(event -> uploadImage());
@@ -208,7 +208,7 @@ public final class WeaveCanvas extends JPanel {
 		repaint();
 	}
 
-	public void shuffle() {
+	public void melodify() {
 		if (shuffling || noteCount == 0) {
 			return;
 		}
@@ -232,9 +232,9 @@ public final class WeaveCanvas extends JPanel {
 					weave = get();
 				} catch (InterruptedException failure) {
 					Thread.currentThread().interrupt();
-					error = "Shuffle was interrupted.";
+					error = "melodify was interrupted.";
 				} catch (ExecutionException failure) {
-					error = "Could not shuffle the notes.";
+					error = "Could not melodify the notes.";
 				}
 				shuffling = false;
 				updateControls();
@@ -374,7 +374,7 @@ public final class WeaveCanvas extends JPanel {
 		play.setEnabled(canEdit && noteCount > 0 && activeMusic == null);
 		stop.setEnabled(activeMusic != null);
 		clear.setEnabled(canEdit && noteCount > 0);
-		shuffle.setEnabled(canEdit && noteCount > 0);
+		melodify.setEnabled(canEdit && noteCount > 0);
 		gridSizes.setEnabled(canEdit);
 		if (shuffling) {
 			status.setText("Shuffling notes…");
@@ -400,7 +400,7 @@ public final class WeaveCanvas extends JPanel {
 
 		JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 7, 0));
 		controls.setOpaque(false);
-		for (JButton button : new JButton[] { shuffle, clear, play, stop }) {
+		for (JButton button : new JButton[] { melodify, clear, play, stop }) {
 			button.setMargin(new Insets(4, 10, 4, 10));
 			button.setBackground(new Color(0xE5EDF4));
 			button.setForeground(INK);
@@ -413,7 +413,7 @@ public final class WeaveCanvas extends JPanel {
 		controls.add(instruments);
 		controls.add(label("Grid", gridSizes));
 		controls.add(gridSizes);
-		controls.add(shuffle);
+		controls.add(melodify);
 		controls.add(clear);
 		controls.add(play);
 		controls.add(stop);
