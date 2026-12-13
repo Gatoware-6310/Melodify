@@ -10,7 +10,7 @@ import xyz.gatoware.jweave.Board;
 
 public class BitmapToBoard {
 
-	public static Board importBitmap(String path) throws IOException {
+	public static Board importImage(String path) throws IOException {
 		BufferedImage image = ImageIO.read(new File(path));
 
 		if (image == null)
