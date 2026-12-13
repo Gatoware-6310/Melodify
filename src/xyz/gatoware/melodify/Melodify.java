@@ -2,6 +2,7 @@ package xyz.gatoware.melodify;
 
 import java.util.Arrays;
 import java.util.Random;
+import java.util.function.Consumer;
 import xyz.gatoware.jweave.Board;
 
 public class Melodify {
@@ -293,6 +294,10 @@ public class Melodify {
     }
 
     public static Board melodify(Board board, int steps) {
+        return melodify(board, steps, null);
+    }
+
+    public static Board melodify(Board board, int steps, Consumer<short[][]> preview) {
         short[][] cells = copy(board.getBoard());
         int w = board.getWidth(), h = board.getHeight();
         if (w <= 0 || h <= 0 || steps <= 0) return board;
@@ -311,14 +316,6 @@ public class Melodify {
         short[][] best = copy(cells);
         int stagnant = 0;
         for (int i = 0; i < steps; i++) {
-        	if(steps % 100 == 1) {
-				try {
-					Thread.sleep(1);
-				} catch (InterruptedException e) {
-					// TODO Auto-generated catch block
-					e.printStackTrace();
-				}
-        	} 
             double progress = i/(double)Math.max(1,steps-1);
             double temperature = 5*Math.pow(0.008,progress)/n;
             // Reheat briefly after stagnation, but keep the final refinement cold.
@@ -338,6 +335,9 @@ public class Melodify {
             } else {
                 swap(cells,from,to,w);
                 stagnant++;
+            }
+            if (preview != null && (i + 1) % 100 == 0 && i + 1 < steps) {
+                preview.accept(copy(cells));
             }
         }
         board.setBoard(best);

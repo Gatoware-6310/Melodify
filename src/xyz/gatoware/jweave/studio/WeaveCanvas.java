@@ -4,6 +4,7 @@ import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
@@ -53,6 +54,7 @@ public final class WeaveCanvas extends JPanel {
 	private int cursorRow = weave.getHeight() - 1;
 	private short brush;
 	private boolean melodifying;
+	private short[][] melodifyPreview;
 
 	public WeaveCanvas() {
 		setPreferredSize(new Dimension(900, 450));
@@ -275,15 +277,32 @@ public final class WeaveCanvas extends JPanel {
 		for (int row = 0; row < weave.getHeight(); row++) {
 			System.arraycopy(weave.getBoard()[row], 0, copy.getBoard()[row], 0, weave.getWidth());
 		}
-		new SwingWorker<Board, Void>() {
+		new SwingWorker<Board, short[][]>() {
 			@Override
 			protected Board doInBackground() {
-				return Melodify.melodify(copy, 200_000);
+				return Melodify.melodify(copy, 200_000, frame -> {
+					publish(frame);
+					try {
+						Thread.sleep(5);
+					} catch (InterruptedException failure) {
+						Thread.currentThread().interrupt();
+						throw new IllegalStateException("Melodify preview interrupted", failure);
+					}
+				});
+			}
+
+			@Override
+			protected void process(List<short[][]> frames) {
+				if (melodifying) {
+					melodifyPreview = frames.get(frames.size() - 1);
+					repaint();
+				}
 			}
 
 			@Override
 			protected void done() {
 				melodifying = false;
+				melodifyPreview = null;
 				updateControls();
 				try {
 					weave = get();
@@ -382,6 +401,7 @@ public final class WeaveCanvas extends JPanel {
 		int left = offsetX(size);
 		int top = offsetY(size);
 		int gap = size >= 6 ? 1 : 0;
+		short[][] cells = melodifyPreview == null ? weave.getBoard() : melodifyPreview;
 
 		g.setColor(LINE);
 		g.fillRect(left - 1, top - 1, size * weave.getWidth() + 1, size * weave.getHeight() + 1);
@@ -389,7 +409,7 @@ public final class WeaveCanvas extends JPanel {
 			boolean playing = column == playingColumn;
 			Color empty = playing ? PLAYHEAD : column / 4 % 2 == 0 ? new Color(0x2F3545) : BEAT;
 			for (int row = 0; row < weave.getHeight(); row++) {
-				boolean filled = weave.getBoard()[row][column] != 0;
+				boolean filled = cells[row][column] != 0;
 				g.setColor(filled ? (playing ? MADDER : NOTE) : empty);
 				g.fillRect(left + column * size, top + row * size, size - gap, size - gap);
 			}
