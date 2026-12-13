@@ -1,4 +1,5 @@
 # Melodify
+### Made in 2 days, by Gatoware and KoH for the hackpeel hackathon
 
 ## Eclipse setup
 
