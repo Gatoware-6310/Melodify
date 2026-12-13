@@ -123,13 +123,14 @@ public final class WeaveCanvas extends JPanel {
 		clear.addActionListener(event -> clearBoard());
 		shuffle.addActionListener(event -> shuffle());
 		gridSizes.addActionListener(event -> resizeGrid((String) gridSizes.getSelectedItem()));
+		save.addActionListener(event -> saveImage());
+		upload.addActionListener(event -> uploadImage());
+
 		BPM.setSelectedItem("120"); // set before the listener is added
 		BPM.addActionListener(event -> {
 			if (activeMusic != null) {
 				playMusic(); // restart at the new speed
 			}
-		save.addActionListener(event -> saveImage());
-		upload.addActionListener(event -> uploadImage());
 
 		});
 		updateControls();
