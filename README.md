@@ -35,9 +35,10 @@ person uses their workspace's default Java installation.
    Choose a quick color or use **Tile color** for
    a custom color. Click an empty tile to add a note, a differently colored tile
    to recolor it, or a tile in the selected color to erase it. The Tool menu also
-   offers outlined rectangles and ellipses. Use Select / move to drag a selection,
+   offers outlined rectangles and ellipses, plus Fill to color a connected area.
+   Use Select / move to drag a selection,
    then drag inside it to move its colored notes; moved notes replace notes at
-   their destination. Undo reverses each edit. Saved PNGs retain
+   their destination. Undo reverses each edit; Ctrl+Y or Ctrl+Shift+Z redoes it. Saved PNGs retain
    tile colors and use transparency for empty cells. Opening an image that does
    not match the grid dimensions fits it into the center of the grid at up to 62.5% of its width and height, leaving
    room for Melodify; saved grids reopen exactly when their dimensions match.

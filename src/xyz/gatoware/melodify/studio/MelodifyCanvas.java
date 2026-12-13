@@ -22,6 +22,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.font.TextLayout;
@@ -99,7 +100,7 @@ public final class MelodifyCanvas extends JPanel {
 	private static final String[] NOTE_NAMES = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
 
 	private enum DrawingTool {
-		BRUSH("Brush"), RECTANGLE("Rectangle"), ELLIPSE("Ellipse"), SELECT("Select / move");
+		BRUSH("Brush"), RECTANGLE("Rectangle"), ELLIPSE("Ellipse"), SELECT("Select / move"), FILL("Fill");
 
 		private final String label;
 		DrawingTool(String label) { this.label = label; }
@@ -119,6 +120,7 @@ public final class MelodifyCanvas extends JPanel {
 	private final JCheckBox loop = new JCheckBox("Loop");
 	private final JCheckBox eraser = new JCheckBox("Eraser");
 	private final Deque<short[][]> history = new ArrayDeque<>();
+	private final Deque<short[][]> redoHistory = new ArrayDeque<>();
 	private final JButton undo = button("Undo", KeyEvent.VK_U);
 	private final JButton play = button("Play", KeyEvent.VK_P);
 	private final JButton stop = button("Stop", KeyEvent.VK_T);
@@ -234,6 +236,16 @@ public final class MelodifyCanvas extends JPanel {
 		});
 		int shortcut = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 		getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcut), "undo");
+		getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Y, shortcut), "redo");
+		getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcut | InputEvent.SHIFT_DOWN_MASK), "redo");
+		getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK), "redo");
+		getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK), "redo");
+		getActionMap().put("redo", new AbstractAction() {
+			@Override
+			public void actionPerformed(ActionEvent event) {
+				redo();
+			}
+		});
 		getActionMap().put("undo", new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent event) {
@@ -429,6 +441,10 @@ public final class MelodifyCanvas extends JPanel {
 			return;
 		}
 		requestFocusInWindow();
+		if (drawingTools.getSelectedItem() == DrawingTool.FILL) {
+			fillRegion(gestureColumn, gestureRow, colorId(noteColor));
+			return;
+		}
 		strokeActive = true;
 		dragged = false;
 		strokeColumn = gestureColumn;
@@ -466,8 +482,46 @@ public final class MelodifyCanvas extends JPanel {
 		repaint();
 	}
 
+	private void fillRegion(int column, int row, short color) {
+		short[][] cells = board.getBoard();
+		short target = cells[row][column];
+		if (target == color) return;
+
+		pushUndo();
+		redoHistory.clear();
+		int width = board.getWidth(), height = board.getHeight();
+		int[] pending = new int[width * height];
+		int count = 0;
+		pending[count++] = row * width + column;
+		cells[row][column] = color;
+		while (count > 0) {
+			int position = pending[--count];
+			int x = position % width, y = position / width;
+			if (x > 0 && cells[y][x - 1] == target) {
+				cells[y][x - 1] = color;
+				pending[count++] = position - 1;
+			}
+			if (x + 1 < width && cells[y][x + 1] == target) {
+				cells[y][x + 1] = color;
+				pending[count++] = position + 1;
+			}
+			if (y > 0 && cells[y - 1][x] == target) {
+				cells[y - 1][x] = color;
+				pending[count++] = position - width;
+			}
+			if (y + 1 < height && cells[y + 1][x] == target) {
+				cells[y + 1][x] = color;
+				pending[count++] = position + width;
+			}
+		}
+		noteCount = countNotes(cells);
+		updateControls();
+		repaint();
+	}
+
 	private void moveSelection() {
 		pushUndo();
+		redoHistory.clear();
 		short[][] cells = board.getBoard();
 		short[][] moved = new short[selectionStart.height][selectionStart.width];
 		for (int y = 0; y < selectionStart.height; y++) {
@@ -560,6 +614,7 @@ public final class MelodifyCanvas extends JPanel {
 		}
 		if (board.getBoard()[row][column] != value) {
 			short previous = board.getBoard()[row][column];
+			redoHistory.clear();
 			board.setPixel(column, row, value);
 			if (previous == 0) noteCount++;
 			if (value == 0) noteCount--;
@@ -604,23 +659,33 @@ public final class MelodifyCanvas extends JPanel {
 		}
 		if (!history.isEmpty()) {
 			stop();
-			short[][] old = history.pop();
-			noteCount = 0;
-			for (int row = 0; row < old.length; row++) {
-				for (int column = 0; column < old[row].length; column++) {
-					board.setPixel(column, row, old[row][column]);
-					noteCount += old[row][column] == 0 ? 0 : 1;
-				}
-			}
+			redoHistory.push(copyCells(board.getBoard()));
+			restoreCells(history.pop());
 		}
 		updateControls();
 		repaint();
+	}
+
+	private void redo() {
+		if (melodifying || redoHistory.isEmpty()) return;
+		selection = null;
+		stop();
+		pushUndo();
+		restoreCells(redoHistory.pop());
+		updateControls();
+		repaint();
+	}
+
+	private void restoreCells(short[][] cells) {
+		board.setBoard(cells);
+		noteCount = countNotes(cells);
 	}
 
 	private void clearBoard() {
 		selection = null;
 		stop();
 		pushUndo();
+		if (noteCount > 0) redoHistory.clear();
 		board = new Board(board.getWidth(), board.getHeight());
 		noteCount = 0;
 		updateControls();
@@ -665,6 +730,7 @@ public final class MelodifyCanvas extends JPanel {
 				try {
 					Board result = get();
 					pushUndo();
+					if (!Arrays.deepEquals(board.getBoard(), result.getBoard())) redoHistory.clear();
 					board = result;
 					updateControls();
 				} catch (InterruptedException failure) {
@@ -684,6 +750,7 @@ public final class MelodifyCanvas extends JPanel {
 		String[] parts = dimensions.split(" × ");
 		stop();
 		history.clear();
+		redoHistory.clear();
 		board = new Board(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
 		noteCount = 0;
 		cursorColumn = 0;
@@ -730,6 +797,7 @@ public final class MelodifyCanvas extends JPanel {
 			Board imported = BitmapToBoard.importImage(file, board.getWidth(), board.getHeight(), this::colorId);
 			stop();
 			pushUndo();
+			if (!Arrays.deepEquals(board.getBoard(), imported.getBoard())) redoHistory.clear();
 			board = imported;
 			selection = null;
 			noteCount = countNotes(board.getBoard());
