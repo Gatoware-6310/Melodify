@@ -26,9 +26,10 @@ person uses their workspace's default Java installation.
    Workspace**. Select the repository root, leave **Copy projects into workspace**
    unchecked, and import **JWeave**.
 3. Open `src/xyz/gatoware/jweave/studio/WeaveCanvas.java` and choose **Run As > Java Application**.
-   Click a few cells, then **Play Music**. Columns play from left to right,
-   blank columns are rests, and higher cells make higher notes. The lowest
-   filled cell in each column also plays a bass note two octaves down.
+   Click or drag to draw notes, choose an **Instrument**, then click **Play**.
+   You can also move through the grid with the arrow keys and toggle a note with
+   Space. Columns play from left to right, with empty columns playing as rests.
+   The lowest filled cell in each column also plays a bass note two octaves down.
 
 Git ignores the local Eclipse files and compiled output. The templates in
 `eclipse/` are shared so each collaborator can set up the project after cloning.

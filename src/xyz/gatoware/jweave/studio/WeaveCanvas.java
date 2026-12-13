@@ -1,221 +1,430 @@
 package xyz.gatoware.jweave.studio;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.concurrent.ExecutionException;
 
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.LineUnavailableException;
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.Timer;
+import javax.swing.UIManager;
 
 import xyz.gatoware.jweave.Board;
 import xyz.gatoware.jweave.MusicGenerator;
+import xyz.gatoware.jweave.MusicGenerator.Instrument;
 import xyz.gatoware.melodify.Melodify;
 
-public class WeaveCanvas extends JPanel implements ActionListener {
-	private static final int START_CELL = 30; // square size when it opens
-	private static final Color FILLED = new Color(0xE06E22);
-	private static Board weave = new Board(30, 15);
-	private Clip activeMusic;
-	private int playingColumn = -1;
-	private Timer playingTimer;
+public final class WeaveCanvas extends JPanel {
+    private static final long serialVersionUID = 1L;
+    private static final Color BACKGROUND = new Color(0xF6F8FA);
+    private static final Color INK = new Color(0x17283A);
+    private static final Color MUTED = new Color(0x485B6C);
+    private static final Color GRID_LINE = new Color(0xD4DDE5);
+    private static final Color BEAT = new Color(0xEAF0F5);
+    private static final Color PLAYHEAD = new Color(0xCBDCEB);
+    private static final Color FOCUS = new Color(0x123D65);
 
-	public WeaveCanvas() {
-		setPreferredSize(new Dimension(weave.getWidth() * START_CELL, weave.getHeight() * START_CELL));
+    private Board weave = new Board(30, 15);
+    private Color[] noteColors = columnColors(weave.getWidth());
+    private final JComboBox<Instrument> instruments = new JComboBox<>(Instrument.values());
+    private final JComboBox<String> gridSizes = new JComboBox<>(
+            new String[] {"30 × 15", "60 × 30", "100 × 150", "200 × 200"});
+    private final JButton play = new JButton("Play");
+    private final JButton stop = new JButton("Stop");
+    private final JButton clear = new JButton("Clear");
+    private final JButton shuffle = new JButton("Shuffle");
+    private final JLabel status = new JLabel();
+    private final Timer playingTimer = new Timer(30, event -> updatePlayhead());
 
-		MouseAdapter mouse = new MouseAdapter() {
-			@Override
-			public void mousePressed(MouseEvent e) {
-				paintAt(e, true);
-			}
+    private Clip activeMusic;
+    private int playingColumn = -1;
+    private int noteCount;
+    private int cursorColumn;
+    private int cursorRow = weave.getHeight() - 1;
+    private short brush;
+    private boolean shuffling;
 
-			@Override
-			public void mouseDragged(MouseEvent e) {
-				paintAt(e, false);
-			}
-		};
-		addMouseListener(mouse); // presses
-		addMouseMotionListener(mouse); // dragging
-	}
+    public WeaveCanvas() {
+        setPreferredSize(new Dimension(960, 480));
+        setBackground(BACKGROUND);
+        setFocusable(true);
+        getAccessibleContext().setAccessibleName("Note grid");
+        getAccessibleContext().setAccessibleDescription(
+                "Use the arrow keys to move and Space to toggle a note. Higher rows play higher pitches on the default grid.");
+        addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent event) {
+                repaint();
+            }
 
-	public void clearBoard() {
-		for (int y = 0; y < weave.getHeight(); y++) {
-			for (int x = 0; x < weave.getWidth(); x++) {
-				weave.setPixel(x, y, (short) 0);
-			}
-		}
-		repaint();
-	}
+            @Override
+            public void focusLost(FocusEvent event) {
+                repaint();
+            }
+        });
 
-	public void shuffle() {
-		weave = Melodify.melodify(weave, 50000);
-		repaint();
-	}
+        bind(KeyEvent.VK_LEFT, () -> moveCursor(-1, 0));
+        bind(KeyEvent.VK_RIGHT, () -> moveCursor(1, 0));
+        bind(KeyEvent.VK_UP, () -> moveCursor(0, -1));
+        bind(KeyEvent.VK_DOWN, () -> moveCursor(0, 1));
+        bind(KeyEvent.VK_SPACE, () -> setNote(cursorColumn, cursorRow, toggleValue(cursorColumn, cursorRow)));
 
-	private short brush = 1; // what the current drag paints
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent event) {
+                brush = 1;
+                if (SwingUtilities.isLeftMouseButton(event)) {
+                    paintAt(event, true);
+                }
+            }
 
-	private void paintAt(MouseEvent e, boolean firstClick) {
-		int size = cellSize();
-		int px = e.getX() - offsetX();
-		int py = e.getY() - offsetY();
+            @Override
+            public void mouseDragged(MouseEvent event) {
+                if ((event.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK) != 0) {
+                    paintAt(event, false);
+                }
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
 
-		// ignore the empty border
-		if (px < 0 || py < 0 || px >= size * weave.getWidth() || py >= size * weave.getHeight()) {
-			if (firstClick)
-				brush = 1;
-			return;
-		}
+        play.addActionListener(event -> playMusic());
+        stop.addActionListener(event -> stop());
+        clear.addActionListener(event -> clearBoard());
+        shuffle.addActionListener(event -> shuffle());
+        gridSizes.addActionListener(event -> resizeGrid((String) gridSizes.getSelectedItem()));
+        updateControls();
+    }
 
-		int x = px / size;
-		int y = py / size;
+    private void bind(int key, Runnable action) {
+        KeyStroke stroke = KeyStroke.getKeyStroke(key, 0);
+        getInputMap(WHEN_FOCUSED).put(stroke, stroke);
+        getActionMap().put(stroke, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (!shuffling) {
+                    action.run();
+                }
+            }
+        });
+    }
 
-		if (firstClick) {
-			brush = (short) (weave.getBoard()[y][x] == 1 ? 0 : 1);
-		}
-		weave.setPixel(x, y, brush);
-		repaint();
-	}
+    private void moveCursor(int columns, int rows) {
+        cursorColumn = Math.max(0, Math.min(cursorColumn + columns, weave.getWidth() - 1));
+        cursorRow = Math.max(0, Math.min(cursorRow + rows, weave.getHeight() - 1));
+        repaint();
+    }
 
-	// biggest square that fits both across and down
-	private int cellSize() {
-		return Math.max(1, Math.min(getWidth() / weave.getWidth(), getHeight() / weave.getHeight()));
-	}
+    private void paintAt(MouseEvent event, boolean pressed) {
+        if (shuffling) {
+            return;
+        }
+        int size = cellSize();
+        int x = event.getX() - offsetX(size);
+        int y = event.getY() - offsetY(size);
+        if (x < 0 || y < 0 || x >= size * weave.getWidth() || y >= size * weave.getHeight()) {
+            return;
+        }
 
-	// empty space to the left and above, to centre the board
-	private int offsetX() {
-		return (getWidth() - cellSize() * weave.getWidth()) / 2;
-	}
+        cursorColumn = x / size;
+        cursorRow = y / size;
+        if (pressed) {
+            requestFocusInWindow();
+            brush = toggleValue(cursorColumn, cursorRow);
+        }
+        setNote(cursorColumn, cursorRow, brush);
+    }
 
-	private int offsetY() {
-		return (getHeight() - cellSize() * weave.getHeight()) / 2;
-	}
+    private short toggleValue(int column, int row) {
+        return (short) (weave.getBoard()[row][column] == 0 ? 1 : 0);
+    }
 
-	@Override
-	protected void paintComponent(Graphics g) {
-		super.paintComponent(g);
-		short[][] board = weave.getBoard();
-		int size = cellSize();
+    private void setNote(int column, int row, short value) {
+        if (weave.getBoard()[row][column] != value) {
+            weave.setPixel(column, row, value);
+            noteCount += value == 0 ? -1 : 1;
+            updateControls();
+        }
+        repaint();
+    }
 
-		for (int h = 0; h < weave.getHeight(); h++) {
-			for (int w = 0; w < weave.getWidth(); w++) {
-				if (w == playingColumn) {
-					g.setColor(board[h][w] == 1 ? Color.ORANGE : Color.LIGHT_GRAY);
-				} else {
-					g.setColor(board[h][w] == 1 ? FILLED : Color.WHITE);
-				}
-				g.fillRect(offsetX() + w * size, offsetY() + h * size, size - 1, size - 1);
-			}
-		}
-	}
+    public void clearBoard() {
+        stop();
+        weave = new Board(weave.getWidth(), weave.getHeight());
+        noteCount = 0;
+        updateControls();
+        repaint();
+    }
 
-	private void playMusic() {
-		if (playingTimer != null) {
-			playingTimer.stop();
-		}
-		playingColumn = -1;
-		repaint();
+    public void shuffle() {
+        if (shuffling || noteCount == 0) {
+            return;
+        }
+        stop();
+        shuffling = true;
+        updateControls();
+        Board copy = new Board(weave.getWidth(), weave.getHeight());
+        for (int row = 0; row < weave.getHeight(); row++) {
+            System.arraycopy(weave.getBoard()[row], 0, copy.getBoard()[row], 0, weave.getWidth());
+        }
+        new SwingWorker<Board, Void>() {
+            @Override
+            protected Board doInBackground() {
+                return Melodify.melodify(copy, 50_000);
+            }
 
-		if (activeMusic != null) {
-			activeMusic.close();
-		}
-		try {
-			activeMusic = MusicGenerator.play(weave);
-			playingTimer = new Timer(30, this); // "this" = call actionPerformed
-			playingTimer.start();
-		} catch (LineUnavailableException | IllegalArgumentException failure) {
-			failure.printStackTrace();
-			JOptionPane.showMessageDialog(this, "Couldn't play the music.", "JWeave audio", JOptionPane.ERROR_MESSAGE);
-		}
-	}
+            @Override
+            protected void done() {
+                String error = null;
+                try {
+                    weave = get();
+                } catch (InterruptedException failure) {
+                    Thread.currentThread().interrupt();
+                    error = "Shuffle was interrupted.";
+                } catch (ExecutionException failure) {
+                    error = "Could not shuffle the notes.";
+                }
+                shuffling = false;
+                updateControls();
+                if (error != null) {
+                    status.setText(error);
+                }
+                repaint();
+            }
+        }.execute();
+    }
 
-	public static void main(String[] args) {
-		SwingUtilities.invokeLater(() -> {
-			JFrame frame = new JFrame("JWeave");
-			frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    private void resizeGrid(String dimensions) {
+        String[] parts = dimensions.split(" × ");
+        int width = Integer.parseInt(parts[0]);
+        int height = Integer.parseInt(parts[1]);
+        stop();
+        weave = new Board(width, height);
+        noteColors = columnColors(width);
+        noteCount = 0;
+        cursorColumn = 0;
+        cursorRow = height - 1;
+        updateControls();
+        repaint();
+    }
 
-			WeaveCanvas canvas = new WeaveCanvas();
+    private static Color[] columnColors(int width) {
+        Color[] colors = new Color[width];
+        for (int column = 0; column < width; column++) {
+            float hue = (float) ((0.57 + column * 0.381966) % 1);
+            colors[column] = Color.getHSBColor(hue, 0.68f, 0.68f);
+        }
+        return colors;
+    }
 
-			JButton play = new JButton("Play Music");
-			JButton clear = new JButton("Clear");
-			JButton shuffle = new JButton("Shuffle");
-			JButton stop = new JButton("Stop");
+    private int cellSize() {
+        return Math.max(1, Math.min(getWidth() / weave.getWidth(), getHeight() / weave.getHeight()));
+    }
 
-			play.addActionListener(event -> canvas.playMusic());
-			clear.addActionListener(event -> canvas.clearBoard());
-			shuffle.addActionListener(event -> canvas.shuffle());
-			stop.addActionListener(event -> canvas.stop());
+    private int offsetX(int size) {
+        return (getWidth() - size * weave.getWidth()) / 2;
+    }
 
-			JPanel controls = new JPanel();
-			controls.add(play);
-			controls.add(clear);
-			controls.add(shuffle);
-			controls.add(stop);
+    private int offsetY(int size) {
+        return (getHeight() - size * weave.getHeight()) / 2;
+    }
 
-			frame.add(canvas, BorderLayout.CENTER);
-			frame.add(controls, BorderLayout.SOUTH);
-			String[] choices = { "30x15", "60x30", "100x150", "200x200" };
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        Graphics2D g = (Graphics2D) graphics.create();
+        short[][] notes = weave.getBoard();
+        int size = cellSize();
+        int left = offsetX(size);
+        int top = offsetY(size);
+        int width = size * weave.getWidth();
+        int height = size * weave.getHeight();
+        int gap = size >= 6 ? 1 : 0;
 
-			JComboBox<String> dropdown = new JComboBox<>(choices);
+        g.setColor(GRID_LINE);
+        g.fillRect(left - 1, top - 1, width + 1, height + 1);
+        for (int column = 0; column < weave.getWidth(); column++) {
+            int x = left + column * size;
+            Color empty = column == playingColumn ? PLAYHEAD : column % 4 == 0 ? BEAT : Color.WHITE;
+            for (int row = 0; row < weave.getHeight(); row++) {
+                g.setColor(notes[row][column] == 0 ? empty : noteColors[column]);
+                g.fillRect(x, top + row * size, size - gap, size - gap);
+            }
+        }
 
-			dropdown.setSelectedIndex(0);
+        if (playingColumn >= 0) {
+            int x = left + playingColumn * size;
+            g.setColor(FOCUS);
+            g.fillRect(x, top, size, Math.min(size, 3));
+            g.fillRect(x, top + height - Math.min(size, 3), size, Math.min(size, 3));
+        }
+        if (hasFocus()) {
+            int x = left + cursorColumn * size;
+            int y = top + cursorRow * size;
+            g.setColor(FOCUS);
+            g.setStroke(new BasicStroke(2));
+            g.drawRect(x - 1, y - 1, size + 1, size + 1);
+        }
+        g.dispose();
+    }
 
-			dropdown.addActionListener(event -> canvas.dropdownChange((String) dropdown.getSelectedItem()));
+    private void playMusic() {
+        stop();
+        try {
+            activeMusic = MusicGenerator.play(weave, (Instrument) instruments.getSelectedItem());
+            playingColumn = 0;
+            playingTimer.start();
+            updateControls();
+            stop.requestFocusInWindow();
+            repaint();
+        } catch (LineUnavailableException | IllegalArgumentException failure) {
+            status.setText("Audio output is unavailable.");
+        }
+    }
 
-			controls.add(dropdown);
-			frame.pack();
-			frame.setLocationRelativeTo(null);
-			frame.setVisible(true);
+    public void stop() {
+        boolean returnFocus = stop.hasFocus();
+        playingTimer.stop();
+        if (activeMusic != null) {
+            activeMusic.close();
+            activeMusic = null;
+        }
+        playingColumn = -1;
+        updateControls();
+        if (returnFocus) {
+            play.requestFocusInWindow();
+        }
+        repaint();
+    }
 
-		});
-	}
+    private void updatePlayhead() {
+        if (activeMusic == null) {
+            return;
+        }
+        long position = activeMusic.getLongFramePosition();
+        int length = activeMusic.getFrameLength();
+        if (!activeMusic.isOpen() || position >= length) {
+            stop();
+            return;
+        }
+        int column = (int) (position * weave.getWidth() / length);
+        if (column != playingColumn) {
+            playingColumn = column;
+            repaint();
+        }
+    }
 
-	public void dropdownChange(String selected) {
-		String[] dimensions = selected.split("x");
+    private void updateControls() {
+        boolean canEdit = !shuffling;
+        play.setEnabled(canEdit && noteCount > 0 && activeMusic == null);
+        stop.setEnabled(activeMusic != null);
+        clear.setEnabled(canEdit && noteCount > 0);
+        shuffle.setEnabled(canEdit && noteCount > 0);
+        gridSizes.setEnabled(canEdit);
+        if (shuffling) {
+            status.setText("Shuffling notes…");
+        } else if (noteCount == 0) {
+            status.setText("Click or drag on the grid to add notes.");
+        } else {
+            status.setText(noteCount + (noteCount == 1 ? " note" : " notes"));
+        }
+    }
 
-		int width = Integer.parseInt(dimensions[0]);
-		int height = Integer.parseInt(dimensions[1]);
+    private JPanel createStudio() {
+        JPanel studio = new JPanel(new BorderLayout(0, 12));
+        studio.setBackground(BACKGROUND);
+        studio.setBorder(BorderFactory.createEmptyBorder(16, 18, 12, 18));
 
-		weave = new Board(width, height);
+        JLabel title = new JLabel("JWeave");
+        title.setForeground(INK);
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
 
-		stop();
+        JPanel toolbar = new JPanel(new BorderLayout(12, 0));
+        toolbar.setOpaque(false);
+        toolbar.add(title, BorderLayout.WEST);
 
-		repaint();
-	}
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 7, 0));
+        controls.setOpaque(false);
+        for (JButton button : new JButton[] {shuffle, clear, play, stop}) {
+            button.setMargin(new Insets(4, 10, 4, 10));
+            button.setBackground(new Color(0xE5EDF4));
+            button.setForeground(INK);
+        }
+        play.setBackground(FOCUS);
+        play.setForeground(Color.WHITE);
+        instruments.setBackground(Color.WHITE);
+        gridSizes.setBackground(Color.WHITE);
+        controls.add(label("Instrument", instruments));
+        controls.add(instruments);
+        controls.add(label("Grid", gridSizes));
+        controls.add(gridSizes);
+        controls.add(shuffle);
+        controls.add(clear);
+        controls.add(play);
+        controls.add(stop);
+        toolbar.add(controls, BorderLayout.CENTER);
+        studio.add(toolbar, BorderLayout.NORTH);
+        studio.add(this, BorderLayout.CENTER);
 
-	public void stop() {
-		if (playingTimer != null)
-			playingTimer.stop();
+        status.setForeground(MUTED);
+        JLabel keys = new JLabel("Arrow keys move · Space toggles");
+        keys.setForeground(MUTED);
+        JPanel footer = new JPanel(new BorderLayout(12, 0));
+        footer.setOpaque(false);
+        footer.add(status, BorderLayout.WEST);
+        footer.add(keys, BorderLayout.EAST);
+        studio.add(footer, BorderLayout.SOUTH);
 
-		if (activeMusic != null) {
-			activeMusic.close();
-			activeMusic = null;
-		}
+        Insets padding = studio.getInsets();
+        studio.setMinimumSize(new Dimension(toolbar.getPreferredSize().width + padding.left + padding.right, 320));
+        return studio;
+    }
 
-		playingColumn = -1;
-	}
+    private static JLabel label(String text, Component control) {
+        JLabel label = new JLabel(text);
+        label.setForeground(INK);
+        label.setLabelFor(control);
+        return label;
+    }
 
-	@Override
-	public void actionPerformed(ActionEvent e) { // runs on every timer tick
-		long position = activeMusic.getLongFramePosition();
-		long length = activeMusic.getFrameLength();
-
-		if (position >= length) {
-			playingColumn = -1;
-			playingTimer.stop();
-		} else {
-			playingColumn = (int) (position * weave.getWidth() / length);
-		}
-		repaint();
-	}
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            UIManager.put("Button.gradient", null);
+            UIManager.put("ComboBox.buttonBackground", Color.WHITE);
+            JFrame frame = new JFrame("JWeave");
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.setContentPane(new WeaveCanvas().createStudio());
+            frame.pack();
+            Insets insets = frame.getInsets();
+            Dimension minimum = frame.getContentPane().getMinimumSize();
+            frame.setMinimumSize(new Dimension(minimum.width + insets.left + insets.right,
+                    minimum.height + insets.top + insets.bottom));
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+        });
+    }
 }
