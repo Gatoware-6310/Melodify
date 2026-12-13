@@ -34,7 +34,7 @@ public final class WeaveCanvas extends JPanel {
 	private Board weave = new Board(30, 15);
 	private final JComboBox<Instrument> instruments = new JComboBox<>(Instrument.values());
 	private final JComboBox<String> gridSizes = new JComboBox<>(
-			new String[] { "30 × 15", "60 × 30", "100 × 150", "200 × 200" });
+			new String[] { "30 × 15", "60 × 30", "120 × 60", "240 × 120" });
 	private final JComboBox<String> tempo = new JComboBox<>(
 			new String[] { "60", "80", "100", "120", "140", "160", "180", "200" });
 
