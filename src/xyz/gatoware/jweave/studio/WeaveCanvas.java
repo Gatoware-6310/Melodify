@@ -423,6 +423,8 @@ public final class WeaveCanvas extends JPanel {
 		toolbar.add(controls, BorderLayout.CENTER);
 		studio.add(toolbar, BorderLayout.NORTH);
 		studio.add(this, BorderLayout.CENTER);
+		controls.add(upload);
+		controls.add(save);
 
 		status.setForeground(MUTED);
 		JLabel keys = new JLabel("Arrow keys move · Space toggles");
