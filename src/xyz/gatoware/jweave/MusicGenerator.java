@@ -18,7 +18,8 @@ public final class MusicGenerator {
         ELECTRIC_PIANO("Electric piano", 2.2, 0.64, 0.24, 0.08, 0.04),
         ORGAN("Organ", 0, 0.54, 0.23, 0.15, 0.05, 0.03),
         MARIMBA("Marimba", 5, 0.72, 0, 0, 0.22, 0, 0, 0, 0.06),
-        CLARINET("Clarinet", 0.25, 0.62, 0, 0.24, 0, 0.10, 0, 0.04);
+        CLARINET("Clarinet", 0.25, 0.62, 0, 0.24, 0, 0.10, 0, 0.04),
+        BASS_SYNTH("Bass synth", 2.8, 0.52, 0.26, 0.12, 0.07, 0.03);
 
         private final String name;
         private final double decay;
@@ -74,6 +75,7 @@ public final class MusicGenerator {
         // one column = an eighth note = 30 / bpm seconds
         int stepSamples = (int) (FORMAT.getSampleRate() * 30 / bpm);
 
+        int melodyTranspose = instrument == Instrument.BASS_SYNTH ? -12 : 0;
         short[][] pixels = board.getBoard();
         byte[] audio = new byte[board.getWidth() * stepSamples * 2];
         double[][] rows = new double[board.getHeight()][];
@@ -94,7 +96,7 @@ public final class MusicGenerator {
                     bassNote = noteAt(degree) - 24;
                 }
                 if (rows[degree] == null) {
-                    rows[degree] = waveform(noteAt(degree), instrument, stepSamples);
+                    rows[degree] = waveform(noteAt(degree) + melodyTranspose, instrument, stepSamples);
                 }
                 voices[noteCount++] = rows[degree];
             }
