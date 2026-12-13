@@ -9,7 +9,6 @@ import javax.sound.sampled.LineUnavailableException;
 public final class MusicGenerator {
     private static final AudioFormat FORMAT = new AudioFormat(22050, 16, 1, true, false);
     private static final int DEFAULT_BPM = 120;
-    private static final int[] PENTATONIC = {0, 2, 4, 7, 9};
 
     private MusicGenerator() {}
 
@@ -93,10 +92,10 @@ public final class MusicGenerator {
                 }
                 int degree = board.getHeight() - 1 - row;
                 if (noteCount == 0) {
-                    bassNote = noteAt(degree) - 24;
+                    bassNote = 60 + NoteScale.pitch(degree, board.getHeight()) - 24;
                 }
                 if (rows[degree] == null) {
-                    rows[degree] = waveform(noteAt(degree) + melodyTranspose, instrument, stepSamples);
+                    rows[degree] = waveform(60 + NoteScale.pitch(degree, board.getHeight()) + melodyTranspose, instrument, stepSamples);
                 }
                 voices[noteCount++] = rows[degree];
             }
@@ -139,15 +138,6 @@ public final class MusicGenerator {
             }
         }
         return samples;
-    }
-
-    private static int noteAt(int degree) {
-        int note = 60 + 12 * (degree / PENTATONIC.length) + PENTATONIC[degree % PENTATONIC.length];
-        // Fold pitches above Nyquist down by octaves on tall grids.
-        while (radiansPerSample(note) >= Math.PI) {
-            note -= 12;
-        }
-        return note;
     }
 
     private static double radiansPerSample(int midiNote) {
