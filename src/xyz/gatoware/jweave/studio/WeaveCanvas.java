@@ -60,6 +60,8 @@ public final class WeaveCanvas extends JPanel {
 	private final JButton stop = new JButton("Stop");
 	private final JButton clear = new JButton("Clear");
 	private final JButton shuffle = new JButton("Shuffle");
+	private final JButton upload = new JButton("Upload");
+	private final JButton save = new JButton("Save");
 	private final JLabel status = new JLabel();
 	private final Timer playingTimer = new Timer(30, event -> updatePlayhead());
 
@@ -126,8 +128,19 @@ public final class WeaveCanvas extends JPanel {
 			if (activeMusic != null) {
 				playMusic(); // restart at the new speed
 			}
+		save.addActionListener(event -> saveImage());
+		upload.addActionListener(event -> uploadImage());
+
 		});
 		updateControls();
+	}
+	
+	private void saveImage() {
+		
+	}
+	
+	private void uploadImage() {
+		
 	}
 
 	private void bind(int key, Runnable action) {
