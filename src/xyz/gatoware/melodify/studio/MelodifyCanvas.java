@@ -54,6 +54,7 @@ public final class MelodifyCanvas extends JPanel {
 	private final JComboBox<Integer> brushSizes = new JComboBox<>(new Integer[] { 1, 2, 3, 5 });
 	private final JCheckBox animation = new JCheckBox("Animation", true);
 	private final JCheckBox loop = new JCheckBox("Loop");
+	private final JCheckBox eraser = new JCheckBox("Eraser");
 	private final java.util.Deque<short[][]> history = new java.util.ArrayDeque<>();
 	private final JButton undo = button("Undo", KeyEvent.VK_U);
 	private final JButton play = button("Play", KeyEvent.VK_P);
@@ -346,10 +347,10 @@ public final class MelodifyCanvas extends JPanel {
 			requestFocusInWindow();
 			pushUndo();
 			strokeActive = true;
-			brush = colorId(noteColor);
+			brush = eraser.isSelected() ? 0 : colorId(noteColor);
 			strokeColumn = cursorColumn;
 			strokeRow = cursorRow;
-			eraseOnRelease = board.getBoard()[cursorRow][cursorColumn] == brush;
+			eraseOnRelease = !eraser.isSelected() && board.getBoard()[cursorRow][cursorColumn] == brush;
 		}
 		paintBrush(cursorColumn, cursorRow, brush);
 	}
@@ -828,10 +829,17 @@ public final class MelodifyCanvas extends JPanel {
 		field.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
 
 		// one wrapping row: whatever doesn't fit moves to the next line
+		eraser.setMnemonic(KeyEvent.VK_E); // Alt+E
+		eraser.setOpaque(false);
+		eraser.setForeground(Color.WHITE);
+		eraser.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+
+		// one wrapping row: whatever doesn't fit moves to the next line
 		JPanel tools = new GamePanel(new WrapLayout());
 		for (Component group : new Component[] { row(label("Instrument", instruments), instruments),
 				row(label("Tempo", tempo), tempo), row(label("Grid", gridSizes), gridSizes),
-				row(label("Brush", brushSizes), brushSizes), melodify, animation, clear, colorPicker, quickColors(), open, save }) {
+				row(label("Brush", brushSizes), brushSizes), eraser, melodify, animation, clear, colorPicker,
+				quickColors(), open, save }) {
 			tools.add(group);
 		}
 
@@ -845,7 +853,7 @@ public final class MelodifyCanvas extends JPanel {
 		JLabel version = new JLabel("Melodify 1.0");
 		version.setForeground(Color.WHITE);
 		footer.add(version, BorderLayout.WEST);
-		JLabel credits = new JLabel("Made by Gatoware and Koh");
+		JLabel credits = new JLabel("Made by Gatoware and KoH");
 		credits.setForeground(Color.WHITE);
 		footer.add(credits, BorderLayout.EAST);
 
