@@ -311,6 +311,14 @@ public class Melodify {
         short[][] best = copy(cells);
         int stagnant = 0;
         for (int i = 0; i < steps; i++) {
+        	if(steps % 100 == 1) {
+				try {
+					Thread.sleep(1);
+				} catch (InterruptedException e) {
+					// TODO Auto-generated catch block
+					e.printStackTrace();
+				}
+        	} 
             double progress = i/(double)Math.max(1,steps-1);
             double temperature = 5*Math.pow(0.008,progress)/n;
             // Reheat briefly after stagnation, but keep the final refinement cold.
