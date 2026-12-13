@@ -2,12 +2,11 @@ package xyz.gatoware.melodify;
 
 public class Board {
 	private short[][] board;
-	private int width;
-	private int height;
+	private final int width;
+	private final int height;
 
 	public Board(int width, int height) {
 		this.board = new short[height][width];
-
 		this.width = width;
 		this.height = height;
 	}
@@ -31,5 +30,4 @@ public class Board {
 	public void setBoard(short[][] board) {
 		this.board = board;
 	}
-
 }

@@ -1,36 +1,86 @@
 package xyz.gatoware.melodify.studio;
 
-import java.awt.*;
-import java.awt.event.*;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.LayoutManager;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.Toolkit;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.font.TextLayout;
+import java.awt.geom.AffineTransform;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
 import javax.imageio.ImageIO;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.LineUnavailableException;
-import javax.swing.*;
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JColorChooser;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.Timer;
-import javax.swing.border.Border;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.plaf.basic.BasicArrowButton;
+import javax.swing.plaf.basic.BasicComboBoxUI;
 
 import xyz.gatoware.melodify.Board;
-import xyz.gatoware.melodify.MusicGenerator;
-import xyz.gatoware.melodify.NoteScale;
-import xyz.gatoware.melodify.MusicGenerator.Instrument;
-import xyz.gatoware.melodify.bitmap.BitmapToBoard;
 import xyz.gatoware.melodify.Melodify;
+import xyz.gatoware.melodify.MusicGenerator;
+import xyz.gatoware.melodify.MusicGenerator.Instrument;
+import xyz.gatoware.melodify.NoteScale;
+import xyz.gatoware.melodify.bitmap.BitmapToBoard;
 
 public final class MelodifyCanvas extends JPanel {
 	private static final long serialVersionUID = 1L;
 	private static final Color PAPER = new Color(0x2B3A67);
 	private static final Color INK = new Color(0x111111);
 	private Color noteColor = new Color(0xD8B4FE);
-	private final java.util.List<Color> tileColors = new java.util.ArrayList<>();
-	private final java.util.Map<Integer, Short> colorIds = new java.util.HashMap<>();
-	private final java.util.List<JToggleButton> quickColorButtons = new java.util.ArrayList<>();
+	private final List<Color> tileColors = new ArrayList<>();
+	private final Map<Integer, Short> colorIds = new HashMap<>();
+	private final List<JToggleButton> quickColorButtons = new ArrayList<>();
 	private final ButtonGroup quickColorGroup = new ButtonGroup();
 	private static final int[] QUICK_COLORS = {
 		0xD8B4FE, 0xFFFFFF, 0xC4C9D4, 0x667085, 0x242938, 0xF87171,
@@ -43,6 +93,9 @@ public final class MelodifyCanvas extends JPanel {
 	private static final Color BEAT = new Color(0x3B4252);
 	private static final Color PLAYHEAD = new Color(0x5B7FD1);
 	private static final int LABEL_WIDTH = 40;
+	private static final int MAX_UNDO_STATES = 50;
+	private static final int MELODIFY_STEPS = 200_000;
+	private static final String[] NOTE_NAMES = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
 
 	private Board board = new Board(30, 15);
 	private final JComboBox<Instrument> instruments = new JComboBox<>(Instrument.values());
@@ -55,7 +108,7 @@ public final class MelodifyCanvas extends JPanel {
 	private final JCheckBox animation = new JCheckBox("Animation", true);
 	private final JCheckBox loop = new JCheckBox("Loop");
 	private final JCheckBox eraser = new JCheckBox("Eraser");
-	private final java.util.Deque<short[][]> history = new java.util.ArrayDeque<>();
+	private final Deque<short[][]> history = new ArrayDeque<>();
 	private final JButton undo = button("Undo", KeyEvent.VK_U);
 	private final JButton play = button("Play", KeyEvent.VK_P);
 	private final JButton stop = button("Stop", KeyEvent.VK_T);
@@ -178,8 +231,8 @@ public final class MelodifyCanvas extends JPanel {
 	}
 
 	private static void outlinedText(Graphics2D g, String text, Font font, float x, float y) {
-		Shape shape = new java.awt.font.TextLayout(text, font, g.getFontRenderContext())
-				.getOutline(java.awt.geom.AffineTransform.getTranslateInstance(x, y));
+		Shape shape = new TextLayout(text, font, g.getFontRenderContext())
+				.getOutline(AffineTransform.getTranslateInstance(x, y));
 		g.setStroke(new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(Color.BLACK);
 		g.draw(shape);
@@ -389,15 +442,28 @@ public final class MelodifyCanvas extends JPanel {
 	}
 
 	private void pushUndo() {
-		short[][] board = this.board.getBoard();
-		short[][] copy = new short[board.length][];
-		for (int row = 0; row < board.length; row++) {
-			copy[row] = board[row].clone();
-		}
-		history.push(copy);
-		if (history.size() > 50) {
+		history.push(copyCells(board.getBoard()));
+		if (history.size() > MAX_UNDO_STATES) {
 			history.removeLast();
 		}
+	}
+
+	private static short[][] copyCells(short[][] cells) {
+		short[][] copy = new short[cells.length][];
+		for (int row = 0; row < cells.length; row++) {
+			copy[row] = cells[row].clone();
+		}
+		return copy;
+	}
+
+	private static int countNotes(short[][] cells) {
+		int count = 0;
+		for (short[] row : cells) {
+			for (short cell : row) {
+				if (cell != 0) count++;
+			}
+		}
+		return count;
 	}
 
 	private void undo() {
@@ -405,7 +471,7 @@ public final class MelodifyCanvas extends JPanel {
 			return;
 		}
 		// skip snapshots that match the board, so every undo does something
-		while (!history.isEmpty() && java.util.Arrays.deepEquals(history.peek(), board.getBoard())) {
+		while (!history.isEmpty() && Arrays.deepEquals(history.peek(), board.getBoard())) {
 			history.pop();
 		}
 		if (!history.isEmpty()) {
@@ -438,13 +504,11 @@ public final class MelodifyCanvas extends JPanel {
 		melodifying = true;
 		updateControls();
 		Board copy = new Board(board.getWidth(), board.getHeight());
-		for (int row = 0; row < board.getHeight(); row++) {
-			System.arraycopy(board.getBoard()[row], 0, copy.getBoard()[row], 0, board.getWidth());
-		}
+		copy.setBoard(copyCells(board.getBoard()));
 		new SwingWorker<Board, short[][]>() {
 			@Override
 			protected Board doInBackground() {
-				return Melodify.melodify(copy, 200_000, !animate ? null : frame -> {
+				return Melodify.melodify(copy, MELODIFY_STEPS, !animate ? null : frame -> {
 					publish(frame);
 					try {
 						Thread.sleep(2);
@@ -536,14 +600,7 @@ public final class MelodifyCanvas extends JPanel {
 			stop();
 			pushUndo();
 			board = imported;
-			noteCount = 0;
-			for (short[] row : board.getBoard()) {
-				for (short note : row) {
-					if (note != 0) {
-						noteCount++;
-					}
-				}
-			}
+			noteCount = countNotes(board.getBoard());
 			updateControls();
 			repaint();
 		} catch (IOException failure) {
@@ -561,7 +618,9 @@ public final class MelodifyCanvas extends JPanel {
 	private short colorId(Color color) {
 		int rgb = color.getRGB() & 0xFFFFFF;
 		Short existing = colorIds.get(rgb);
-		if (existing != null) return existing;
+		if (existing != null) {
+			return existing;
+		}
 		if (tileColors.size() > 0xFFFF) {
 			throw new IllegalStateException("Too many tile colors");
 		}
@@ -628,13 +687,14 @@ public final class MelodifyCanvas extends JPanel {
 		for (int start = 0; start < height;) {
 			int pitch = NoteScale.pitch(height - 1 - start, height);
 			int end = start + 1;
-			while (end < height && NoteScale.pitch(height - 1 - end, height) == pitch) end++;
+			while (end < height && NoteScale.pitch(height - 1 - end, height) == pitch) {
+				end++;
+			}
 			int center = top + (start + end) * size / 2;
 			int baseline = center + (metrics.getAscent() - metrics.getDescent()) / 2;
 			if (baseline - metrics.getAscent() >= previousBottom + 2) {
 				int midi = 60 + pitch - (instruments.getSelectedItem() == Instrument.BASS_SYNTH ? 12 : 0);
-				String[] names = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
-				String label = names[midi % 12] + (midi / 12 - 1);
+				String label = NOTE_NAMES[midi % 12] + (midi / 12 - 1);
 				g.drawString(label, left - 6 - metrics.stringWidth(label), baseline);
 				previousBottom = baseline + metrics.getDescent();
 			}
@@ -759,10 +819,10 @@ public final class MelodifyCanvas extends JPanel {
 
 	private static <T> void styleDropdown(JComboBox<T> box) {
 		Color blue = new Color(0x1E90FF);
-		box.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {
+		box.setUI(new BasicComboBoxUI() {
 			@Override
 			protected JButton createArrowButton() {
-				JButton arrow = new javax.swing.plaf.basic.BasicArrowButton(SwingConstants.SOUTH, blue, blue,
+				JButton arrow = new BasicArrowButton(SwingConstants.SOUTH, blue, blue,
 						Color.WHITE, blue);
 				arrow.setBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, Color.BLACK));
 				return arrow;

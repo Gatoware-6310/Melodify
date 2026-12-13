@@ -29,9 +29,7 @@ public class BitmapToBoard {
 				image.setRGB(x, y, notes[y][x] == 0 ? 0xFFFFFF : 0x000000);
 			}
 		}
-		if (!ImageIO.write(image, "png", file)) {
-			throw new IOException("PNG writer unavailable");
-		}
+		writePng(image, file);
 	}
 
 	/** Export colored tiles with transparent empty cells for lossless round trips. */
@@ -44,23 +42,38 @@ public class BitmapToBoard {
 				image.setRGB(x, y, tile == 0 ? 0 : colorForTile.apply(tile).getRGB());
 			}
 		}
-		if (!ImageIO.write(image, "png", file)) throw new IOException("PNG writer unavailable");
+		writePng(image, file);
 	}
 
 	/** Import transparent images as colored tiles; retain monochrome image import behavior. */
 	public static Board importImage(File file, int width, int height, Function<Color, Short> colorId) throws IOException {
 		BufferedImage image = readImage(file);
-		if (!image.getColorModel().hasAlpha()) return toBoard(image, width, height);
+		if (!image.getColorModel().hasAlpha()) {
+			return toBoard(image, width, height);
+		}
 		Board board = new Board(width, height);
 		for (int y = 0; y < height; y++) {
-			int sourceY = (int) ((y + 0.5) * image.getHeight() / height);
+			int sourceY = sourceCoordinate(y, height, image.getHeight());
 			for (int x = 0; x < width; x++) {
-				int sourceX = (int) ((x + 0.5) * image.getWidth() / width);
+				int sourceX = sourceCoordinate(x, width, image.getWidth());
 				int argb = image.getRGB(sourceX, sourceY);
-				if ((argb >>> 24) > 127) board.setPixel(x, y, colorId.apply(new Color(argb)));
+				if ((argb >>> 24) > 127) {
+					board.setPixel(x, y, colorId.apply(new Color(argb)));
+				}
 			}
 		}
 		return board;
+	}
+
+	private static void writePng(BufferedImage image, File file) throws IOException {
+		if (!ImageIO.write(image, "png", file)) {
+			throw new IOException("PNG writer unavailable");
+		}
+	}
+
+	// Sample the source pixel nearest the center of the destination cell.
+	private static int sourceCoordinate(int cell, int cells, int pixels) {
+		return (int) ((cell + 0.5) * pixels / cells);
 	}
 
 	private static BufferedImage readImage(File file) throws IOException {
@@ -74,10 +87,9 @@ public class BitmapToBoard {
 	private static Board toBoard(BufferedImage image, int width, int height) {
 		Board board = new Board(width, height);
 		for (int y = 0; y < height; y++) {
-			int sourceY = (int) ((y + 0.5) * image.getHeight() / height);
+			int sourceY = sourceCoordinate(y, height, image.getHeight());
 			for (int x = 0; x < width; x++) {
-				// Sample the nearest source pixel to the center of this cell.
-				int sourceX = (int) ((x + 0.5) * image.getWidth() / width);
+				int sourceX = sourceCoordinate(x, width, image.getWidth());
 				int argb = image.getRGB(sourceX, sourceY);
 				int alpha = argb >>> 24;
 				int red = (argb >> 16) & 0xFF;
