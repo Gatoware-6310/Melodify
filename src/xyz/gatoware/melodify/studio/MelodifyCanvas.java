@@ -15,6 +15,7 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.RenderingHints;
+import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -97,7 +98,16 @@ public final class MelodifyCanvas extends JPanel {
 	private static final int MELODIFY_STEPS = 200_000;
 	private static final String[] NOTE_NAMES = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
 
+	private enum DrawingTool {
+		BRUSH("Brush"), RECTANGLE("Rectangle"), ELLIPSE("Ellipse"), SELECT("Select / move");
+
+		private final String label;
+		DrawingTool(String label) { this.label = label; }
+		@Override public String toString() { return label; }
+	}
+
 	private Board board = new Board(30, 15);
+	private final JComboBox<DrawingTool> drawingTools = new JComboBox<>(DrawingTool.values());
 	private final JComboBox<Instrument> instruments = new JComboBox<>(Instrument.values());
 	private final JComboBox<String> gridSizes = new JComboBox<>(
 			new String[] { "30 × 15", "60 × 30", "120 × 60", "240 × 120" });
@@ -130,6 +140,10 @@ public final class MelodifyCanvas extends JPanel {
 	private boolean eraseOnRelease;
 	private boolean dragged;
 	private int strokeColumn, strokeRow;
+	private Rectangle selection;
+	private Rectangle selectionStart;
+	private boolean movingSelection;
+	private int gestureColumn, gestureRow;
 	private boolean melodifying;
 	private short[][] melodifyPreview;
 
@@ -166,7 +180,8 @@ public final class MelodifyCanvas extends JPanel {
 			@Override
 			public void mousePressed(MouseEvent event) {
 				if (SwingUtilities.isLeftMouseButton(event)) {
-					paintAt(event, true);
+					if (drawingTools.getSelectedItem() == DrawingTool.BRUSH) paintAt(event, true);
+					else beginGesture(event);
 				}
 			}
 
@@ -174,12 +189,17 @@ public final class MelodifyCanvas extends JPanel {
 			public void mouseDragged(MouseEvent event) {
 				if (strokeActive && SwingUtilities.isLeftMouseButton(event)) {
 					dragged = true;
-					paintAt(event, false);
+					if (drawingTools.getSelectedItem() == DrawingTool.BRUSH) paintAt(event, false);
+					else updateGesture(event);
 				}
 			}
 
 			@Override
 			public void mouseReleased(MouseEvent event) {
+				if (SwingUtilities.isLeftMouseButton(event) && strokeActive
+						&& drawingTools.getSelectedItem() != DrawingTool.BRUSH) {
+					finishGesture(event);
+				}
 				if (SwingUtilities.isLeftMouseButton(event) && eraseOnRelease && !dragged && !melodifying) {
 					paintBrush(strokeColumn, strokeRow, (short) 0);
 				}
@@ -206,6 +226,12 @@ public final class MelodifyCanvas extends JPanel {
 		undo.addActionListener(event -> undo());
 		colorPicker.addActionListener(event -> pickColor());
 		loop.addActionListener(event -> restartIfPlaying());
+		drawingTools.addActionListener(event -> {
+			selection = null;
+			strokeActive = false;
+			updateControls();
+			repaint();
+		});
 		int shortcut = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 		getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, shortcut), "undo");
 		getActionMap().put("undo", new AbstractAction() {
@@ -296,7 +322,7 @@ public final class MelodifyCanvas extends JPanel {
 		private int lastWidth;
 
 		WrapLayout() {
-			super(FlowLayout.LEFT, 5, 4);
+			super(FlowLayout.CENTER, 5, 4);
 		}
 
 		@Override
@@ -377,6 +403,107 @@ public final class MelodifyCanvas extends JPanel {
 		cursorColumn = Math.max(0, Math.min(cursorColumn + columns, board.getWidth() - 1));
 		cursorRow = Math.max(0, Math.min(cursorRow + rows, board.getHeight() - 1));
 		repaint();
+	}
+
+	private Rectangle gestureBounds() {
+		int left = Math.min(strokeColumn, gestureColumn);
+		int top = Math.min(strokeRow, gestureRow);
+		return new Rectangle(left, top, Math.abs(gestureColumn - strokeColumn) + 1,
+				Math.abs(gestureRow - strokeRow) + 1);
+	}
+
+	private boolean locateGesture(MouseEvent event, boolean clamp) {
+		int size = cellSize();
+		int x = event.getX() - offsetX(size), y = event.getY() - offsetY(size);
+		if (!clamp && (x < 0 || y < 0 || x >= size * board.getWidth() || y >= size * board.getHeight())) return false;
+		gestureColumn = Math.max(0, Math.min(board.getWidth() - 1, Math.floorDiv(x, size)));
+		gestureRow = Math.max(0, Math.min(board.getHeight() - 1, Math.floorDiv(y, size)));
+		return true;
+	}
+
+	private void beginGesture(MouseEvent event) {
+		strokeActive = false;
+		if (melodifying || !locateGesture(event, false)) return;
+		if (activeMusic != null) {
+			status.setText("Stop playback to edit notes.");
+			return;
+		}
+		requestFocusInWindow();
+		strokeActive = true;
+		dragged = false;
+		strokeColumn = gestureColumn;
+		strokeRow = gestureRow;
+		movingSelection = drawingTools.getSelectedItem() == DrawingTool.SELECT && selection != null
+				&& selection.contains(strokeColumn, strokeRow);
+		selectionStart = movingSelection ? new Rectangle(selection) : null;
+		if (drawingTools.getSelectedItem() == DrawingTool.SELECT && !movingSelection) selection = gestureBounds();
+		repaint();
+	}
+
+	private void updateGesture(MouseEvent event) {
+		locateGesture(event, true);
+		if (drawingTools.getSelectedItem() == DrawingTool.SELECT) {
+			if (movingSelection) {
+				int x = Math.max(0, Math.min(board.getWidth() - selectionStart.width,
+						selectionStart.x + gestureColumn - strokeColumn));
+				int y = Math.max(0, Math.min(board.getHeight() - selectionStart.height,
+						selectionStart.y + gestureRow - strokeRow));
+				selection = new Rectangle(x, y, selectionStart.width, selectionStart.height);
+			} else selection = gestureBounds();
+		}
+		repaint();
+	}
+
+	private void finishGesture(MouseEvent event) {
+		updateGesture(event);
+		DrawingTool tool = (DrawingTool) drawingTools.getSelectedItem();
+		if (tool == DrawingTool.SELECT) {
+			if (movingSelection && !selection.equals(selectionStart)) moveSelection();
+		} else {
+			pushUndo();
+			paintShape(gestureBounds(), tool, colorId(noteColor));
+		}
+		repaint();
+	}
+
+	private void moveSelection() {
+		pushUndo();
+		short[][] cells = board.getBoard();
+		short[][] moved = new short[selectionStart.height][selectionStart.width];
+		for (int y = 0; y < selectionStart.height; y++) {
+			for (int x = 0; x < selectionStart.width; x++) {
+				moved[y][x] = cells[selectionStart.y + y][selectionStart.x + x];
+				cells[selectionStart.y + y][selectionStart.x + x] = 0;
+			}
+		}
+		for (int y = 0; y < selection.height; y++) {
+			for (int x = 0; x < selection.width; x++) {
+				if (moved[y][x] != 0) cells[selection.y + y][selection.x + x] = moved[y][x];
+			}
+		}
+		noteCount = countNotes(cells);
+		updateControls();
+	}
+
+	private static boolean insideEllipse(int x, int y, int width, int height) {
+		double dx = (2.0 * x + 1 - width) / width;
+		double dy = (2.0 * y + 1 - height) / height;
+		return dx * dx + dy * dy <= 1;
+	}
+
+	private void paintShape(Rectangle bounds, DrawingTool tool, short color) {
+		for (int y = 0; y < bounds.height; y++) {
+			for (int x = 0; x < bounds.width; x++) {
+				boolean edge = tool == DrawingTool.RECTANGLE
+						? x == 0 || y == 0 || x == bounds.width - 1 || y == bounds.height - 1
+						: insideEllipse(x, y, bounds.width, bounds.height)
+								&& (!insideEllipse(x - 1, y, bounds.width, bounds.height)
+								|| !insideEllipse(x + 1, y, bounds.width, bounds.height)
+								|| !insideEllipse(x, y - 1, bounds.width, bounds.height)
+								|| !insideEllipse(x, y + 1, bounds.width, bounds.height));
+				if (edge) setNote(bounds.x + x, bounds.y + y, color);
+			}
+		}
 	}
 
 	private void paintAt(MouseEvent event, boolean pressed) {
@@ -467,6 +594,7 @@ public final class MelodifyCanvas extends JPanel {
 	}
 
 	private void undo() {
+		selection = null;
 		if (melodifying) {
 			return;
 		}
@@ -490,6 +618,7 @@ public final class MelodifyCanvas extends JPanel {
 	}
 
 	private void clearBoard() {
+		selection = null;
 		stop();
 		pushUndo();
 		board = new Board(board.getWidth(), board.getHeight());
@@ -499,6 +628,7 @@ public final class MelodifyCanvas extends JPanel {
 	}
 
 	private void melodify() {
+		selection = null;
 		stop();
 		boolean animate = animation.isSelected();
 		melodifying = true;
@@ -550,6 +680,7 @@ public final class MelodifyCanvas extends JPanel {
 	}
 
 	private void resizeGrid(String dimensions) {
+		selection = null;
 		String[] parts = dimensions.split(" × ");
 		stop();
 		history.clear();
@@ -600,6 +731,7 @@ public final class MelodifyCanvas extends JPanel {
 			stop();
 			pushUndo();
 			board = imported;
+			selection = null;
 			noteCount = countNotes(board.getBoard());
 			updateControls();
 			repaint();
@@ -723,6 +855,16 @@ public final class MelodifyCanvas extends JPanel {
 				g.fillRect(left + column * size, top + row * size, size - gap, size - gap);
 			}
 		}
+		DrawingTool tool = (DrawingTool) drawingTools.getSelectedItem();
+		Rectangle outline = tool == DrawingTool.SELECT ? selection
+				: strokeActive && tool != DrawingTool.BRUSH ? gestureBounds() : null;
+		if (outline != null) {
+			g.setColor(Color.WHITE);
+			int x = left + outline.x * size, y = top + outline.y * size;
+			int w = outline.width * size - 1, h = outline.height * size - 1;
+			if (tool == DrawingTool.ELLIPSE) g.drawOval(x, y, w, h);
+			else g.drawRect(x, y, w, h);
+		}
 		if (hasFocus()) {
 			g.setColor(Color.WHITE);
 			g.drawRect(left + cursorColumn * size - 1, top + cursorRow * size - 1, size, size);
@@ -798,6 +940,10 @@ public final class MelodifyCanvas extends JPanel {
 		animation.setEnabled(idle);
 		undo.setEnabled(idle && !history.isEmpty());
 		gridSizes.setEnabled(idle);
+		drawingTools.setEnabled(idle);
+		boolean brushTool = drawingTools.getSelectedItem() == DrawingTool.BRUSH;
+		brushSizes.setEnabled(idle && brushTool);
+		eraser.setEnabled(idle && brushTool);
 	}
 
 	private static JPanel row(Component... items) {
@@ -875,24 +1021,24 @@ public final class MelodifyCanvas extends JPanel {
 		styleDropdown(gridSizes);
 		styleDropdown(tempo);
 		styleDropdown(brushSizes);
+		styleDropdown(drawingTools);
 		tempo.setEditable(true);
 		JTextField field = (JTextField) tempo.getEditor().getEditorComponent();
 		field.setColumns(4);
 		field.setFont(tempo.getFont());
 		field.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
 
-		// one wrapping row: whatever doesn't fit moves to the next line
 		eraser.setMnemonic(KeyEvent.VK_E); // Alt+E
 		eraser.setOpaque(false);
 		eraser.setForeground(Color.WHITE);
 		eraser.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
 
-		// one wrapping row: whatever doesn't fit moves to the next line
+		// Keep related image actions together and center each row when controls wrap.
 		JPanel tools = new GamePanel(new WrapLayout());
 		for (Component group : new Component[] { row(label("Instrument", instruments), instruments),
 				row(label("Tempo", tempo), tempo), row(label("Grid", gridSizes), gridSizes),
-				row(label("Brush", brushSizes), brushSizes), eraser, melodify, animation, clear, colorPicker,
-				quickColors(), open, save }) {
+				row(label("Tool", drawingTools), drawingTools), row(label("Size", brushSizes), brushSizes), eraser, melodify, animation, clear, colorPicker,
+				quickColors(), row(open, save) }) {
 			tools.add(group);
 		}
 
