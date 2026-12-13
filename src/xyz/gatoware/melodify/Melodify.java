@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Random;
 import java.util.function.Consumer;
 import xyz.gatoware.jweave.Board;
+import xyz.gatoware.jweave.NoteScale;
 
 public class Melodify {
     private static final Random random = new Random();
@@ -26,10 +27,6 @@ public class Melodify {
         {{9,0,4},{9,4,7},{7,2,9},{0,4,7}},
         {{0,4,7},{9,0,4},{2,7,9},{7,2,9}}
     };
-
-    private static int pitch(int row) {
-        return 12 * (row / 5) + SCALE[row % 5];
-    }
 
     private static double sq(double x) { return x * x; }
 
@@ -56,7 +53,7 @@ public class Melodify {
             for (short[] row : board) for (short cell : row) if (cell != 0) notes++;
             n = notes;
             density = (double)n / w;
-            range = Math.min(60, pitch(h - 1));
+            range = NoteScale.pitch(h - 1, h);
             spacing = Math.max(1.0, (w - 1.0) / Math.max(1, n - 1));
             phrases = Math.max(1, (Math.min(w, n) + 16) / 32);
             pitches = new int[h];
@@ -64,7 +61,7 @@ public class Melodify {
             rows = new int[h]; voices = new int[w * 5]; active = new int[w];
             section = new int[w]; phase = new double[w]; target = new double[w]; rhythm = new double[w];
             roots = ROOTS[mode.ordinal()]; chords = CHORDS[mode.ordinal()];
-            for (int y = 0; y < h; y++) pitches[y] = pitch(y);
+            for (int y = 0; y < h; y++) pitches[y] = NoteScale.pitch(y, h);
             for (int x = 0; x < w; x++) {
                 double p = ((long)x * phrases % w) / (double)w;
                 phase[x] = p;
@@ -103,7 +100,7 @@ public class Melodify {
             // Scan rows in pitch order, with contiguous memory accesses.
             for (int y = 0; y < h; y++) {
                 short[] row = board[h - 1 - y];
-                int p = pitches[y], degree = y % 5;
+                int p = pitches[y], degree = NoteScale.degree(y, h) % 5;
                 for (int x = 0; x < w; x++) {
                     if (row[x] == 0) continue;
                     int offset = x * 5;
