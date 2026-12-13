@@ -8,7 +8,7 @@ import javax.sound.sampled.LineUnavailableException;
 
 public final class MusicGenerator {
     private static final AudioFormat FORMAT = new AudioFormat(22050, 16, 1, true, false);
-    private static final int STEP_SAMPLES = (int) (FORMAT.getSampleRate() * 0.18);
+    private static final int DEFAULT_BPM = 120;
     private static final int[] PENTATONIC = {0, 2, 4, 7, 9};
 
     private MusicGenerator() {}
@@ -37,11 +37,15 @@ public final class MusicGenerator {
     }
 
     public static Clip play(Board board) throws LineUnavailableException {
-        return play(board, Instrument.SINE);
+        return play(board, Instrument.SINE, DEFAULT_BPM);
     }
 
     public static Clip play(Board board, Instrument instrument) throws LineUnavailableException {
-        byte[] audio = render(board, instrument);
+        return play(board, instrument, DEFAULT_BPM);
+    }
+
+    public static Clip play(Board board, Instrument instrument, int bpm) throws LineUnavailableException {
+        byte[] audio = render(board, instrument, bpm);
         Clip clip = AudioSystem.getClip();
         try {
             clip.open(FORMAT, audio, 0, audio.length);
@@ -59,17 +63,24 @@ public final class MusicGenerator {
     }
 
     static byte[] render(Board board) {
-        return render(board, Instrument.SINE);
+        return render(board, Instrument.SINE, DEFAULT_BPM);
     }
 
     static byte[] render(Board board, Instrument instrument) {
+        return render(board, instrument, DEFAULT_BPM);
+    }
+
+    static byte[] render(Board board, Instrument instrument, int bpm) {
+        // one column = an eighth note = 30 / bpm seconds
+        int stepSamples = (int) (FORMAT.getSampleRate() * 30 / bpm);
+
         short[][] pixels = board.getBoard();
-        byte[] audio = new byte[board.getWidth() * STEP_SAMPLES * 2];
+        byte[] audio = new byte[board.getWidth() * stepSamples * 2];
         double[][] rows = new double[board.getHeight()][];
         double[][] voices = new double[board.getHeight()][];
-        double[] decay = new double[STEP_SAMPLES];
+        double[] decay = new double[stepSamples];
         for (int sample = 0; sample < decay.length; sample++) {
-            decay[sample] = Math.exp(-instrument.decay * sample / STEP_SAMPLES);
+            decay[sample] = Math.exp(-instrument.decay * sample / stepSamples);
         }
         for (int column = 0; column < board.getWidth(); column++) {
             int noteCount = 0;
@@ -83,7 +94,7 @@ public final class MusicGenerator {
                     bassNote = noteAt(degree) - 24;
                 }
                 if (rows[degree] == null) {
-                    rows[degree] = waveform(noteAt(degree), instrument);
+                    rows[degree] = waveform(noteAt(degree), instrument, stepSamples);
                 }
                 voices[noteCount++] = rows[degree];
             }
@@ -92,7 +103,7 @@ public final class MusicGenerator {
             }
 
             double bassStep = radiansPerSample(bassNote);
-            for (int sample = 0; sample < STEP_SAMPLES; sample++) {
+            for (int sample = 0; sample < stepSamples; sample++) {
                 double melody = 0;
                 for (int voice = 0; voice < noteCount; voice++) {
                     melody += voices[voice][sample];
@@ -100,9 +111,9 @@ public final class MusicGenerator {
                 double bassPhase = bassStep * sample;
                 double bass = Math.sin(bassPhase) + 0.4 * Math.sin(2 * bassPhase);
                 // Fade the ends of each step so notes don't click.
-                double envelope = Math.min(1, Math.min(sample, STEP_SAMPLES - 1 - sample) / 130.0);
+                double envelope = Math.min(1, Math.min(sample, stepSamples - 1 - sample) / 130.0);
                 int pcm = (int) (32767 * envelope * (0.34 * melody * decay[sample] / noteCount + 0.34 * bass));
-                int offset = (column * STEP_SAMPLES + sample) * 2;
+                int offset = (column * stepSamples + sample) * 2;
                 audio[offset] = (byte) pcm;
                 audio[offset + 1] = (byte) (pcm >> 8);
             }
@@ -110,8 +121,8 @@ public final class MusicGenerator {
         return audio;
     }
 
-    private static double[] waveform(int note, Instrument instrument) {
-        double[] samples = new double[STEP_SAMPLES];
+    private static double[] waveform(int note, Instrument instrument, int length) {
+        double[] samples = new double[length];
         double step = radiansPerSample(note);
         for (int i = 0; i < instrument.harmonics.length; i++) {
             double phase = step * (i + 1);
