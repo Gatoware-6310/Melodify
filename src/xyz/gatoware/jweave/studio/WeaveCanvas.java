@@ -2,9 +2,9 @@ package xyz.gatoware.jweave.studio;
 
 import java.awt.*;
 import java.awt.event.*;
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
 import javax.imageio.ImageIO;
@@ -12,19 +12,19 @@ import javax.sound.sampled.Clip;
 import javax.sound.sampled.LineUnavailableException;
 import javax.swing.*;
 import javax.swing.Timer;
-import javax.swing.border.Border;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import xyz.gatoware.jweave.Board;
 import xyz.gatoware.jweave.MusicGenerator;
 import xyz.gatoware.jweave.MusicGenerator.Instrument;
+import xyz.gatoware.jweave.bitmap.BitmapToBoard;
 import xyz.gatoware.melodify.Melodify;
 
 public final class WeaveCanvas extends JPanel {
 	private static final long serialVersionUID = 1L;
 	private static final Color PAPER = new Color(0x2B3A67);
 	private static final Color INK = new Color(0x111111);
-	private static final Color INDIGO = new Color(0xFFD23F);
+	private static final Color NOTE = new Color(0xD8B4FE);
 	private static final Color MADDER = new Color(0xFF7A1A);
 	private static final Color LINE = new Color(0x111111);
 	private static final Color BEAT = new Color(0x3B4252);
@@ -322,22 +322,15 @@ public final class WeaveCanvas extends JPanel {
 			return;
 		}
 		File file = chooser.getSelectedFile();
-		if (!file.getName().toLowerCase().endsWith(".png")) {
+		if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".png")) {
 			file = new File(file.getPath() + ".png");
 		}
 		if (file.exists() && JOptionPane.showConfirmDialog(this, "Replace " + file.getName() + "?", "Save image",
 				JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
 			return;
 		}
-		// one pixel per square, so opening it again gives the same board
-		BufferedImage image = new BufferedImage(weave.getWidth(), weave.getHeight(), BufferedImage.TYPE_INT_RGB);
-		for (int y = 0; y < weave.getHeight(); y++) {
-			for (int x = 0; x < weave.getWidth(); x++) {
-				image.setRGB(x, y, weave.getBoard()[y][x] == 0 ? 0xFFFFFF : 0x000000);
-			}
-		}
 		try {
-			ImageIO.write(image, "png", file);
+			BitmapToBoard.exportPng(weave, file);
 			status.setText("Saved " + file.getName());
 		} catch (IOException failure) {
 			status.setText("Could not save. Try another folder.");
@@ -345,27 +338,20 @@ public final class WeaveCanvas extends JPanel {
 	}
 
 	private void openImage() {
-		JFileChooser chooser = pngChooser();
+		JFileChooser chooser = new JFileChooser();
+		chooser.setFileFilter(new FileNameExtensionFilter("Images", ImageIO.getReaderFileSuffixes()));
 		if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
 			return;
 		}
+		File file = chooser.getSelectedFile();
 		try {
-			BufferedImage image = ImageIO.read(chooser.getSelectedFile());
-			if (image == null) {
-				status.setText("That file is not a readable image.");
-				return;
-			}
+			Board imported = BitmapToBoard.importImage(file, weave.getWidth(), weave.getHeight());
 			stop();
-			// switch grid size if the image matches one; otherwise scale to the current grid
-			gridSizes.setSelectedItem(image.getWidth() + " × " + image.getHeight());
-			clearBoard();
-			for (int y = 0; y < weave.getHeight(); y++) {
-				for (int x = 0; x < weave.getWidth(); x++) {
-					Color pixel = new Color(image.getRGB(x * image.getWidth() / weave.getWidth(),
-							y * image.getHeight() / weave.getHeight()), true);
-					boolean dark = pixel.getRed() + pixel.getGreen() + pixel.getBlue() < 384;
-					if (pixel.getAlpha() > 127 && dark) {
-						weave.setPixel(x, y, (short) 1);
+			weave = imported;
+			noteCount = 0;
+			for (short[] row : weave.getBoard()) {
+				for (short note : row) {
+					if (note != 0) {
 						noteCount++;
 					}
 				}
@@ -373,7 +359,7 @@ public final class WeaveCanvas extends JPanel {
 			updateControls();
 			repaint();
 		} catch (IOException failure) {
-			status.setText("Could not open that file.");
+			status.setText("Could not open " + file.getName() + ". " + failure.getMessage());
 		}
 	}
 
@@ -404,7 +390,7 @@ public final class WeaveCanvas extends JPanel {
 			Color empty = playing ? PLAYHEAD : column / 4 % 2 == 0 ? new Color(0x2F3545) : BEAT;
 			for (int row = 0; row < weave.getHeight(); row++) {
 				boolean filled = weave.getBoard()[row][column] != 0;
-				g.setColor(filled ? (playing ? MADDER : INDIGO) : empty);
+				g.setColor(filled ? (playing ? MADDER : NOTE) : empty);
 				g.fillRect(left + column * size, top + row * size, size - gap, size - gap);
 			}
 		}
@@ -466,7 +452,7 @@ public final class WeaveCanvas extends JPanel {
 		stop.setEnabled(activeMusic != null);
 		clear.setEnabled(idle && hasNotes);
 		melodify.setEnabled(idle && hasNotes);
-		save.setEnabled(idle && hasNotes);
+		save.setEnabled(idle);
 		open.setEnabled(idle);
 		gridSizes.setEnabled(idle);
 		if (melodifying) {
